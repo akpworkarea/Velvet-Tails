@@ -1,6 +1,7 @@
-// src/components/store/catalog/ProductGrid.jsx
+// Product grid or list container rendering ProductCard items; props: { products = [], isListView = false, compact = false, className = '' }.
 import React from 'react';
 import ProductCard from './ProductCard';
+import { cn } from '@/utils/cn';
 
 export default function ProductGrid({
   products = [],
@@ -12,9 +13,9 @@ export default function ProductGrid({
 
   if (isListView) {
     return (
-      <div className={`flex flex-col gap-4 ${className}`}>
+      <div className={cn('flex flex-col gap-4', className)}>
         {products.map((product) => (
-          <ProductCard key={product._id} product={product} compact={true} />
+          <ProductCard key={product._id} product={product} compact={true} tilt="none" />
         ))}
       </div>
     );
@@ -22,10 +23,13 @@ export default function ProductGrid({
 
   return (
     <div
-      className={`grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-4 sm:gap-6 ${className}`}
+      className={cn(
+        'grid grid-cols-2 md:grid-cols-3 gap-x-3 gap-y-[18px] md:gap-x-[18px] md:gap-y-6 lg:gap-[26px]',
+        className
+      )}
     >
       {products.map((product) => (
-        <ProductCard key={product._id} product={product} compact={compact} />
+        <ProductCard key={product._id} product={product} compact={compact} tilt="auto" />
       ))}
     </div>
   );

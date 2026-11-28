@@ -73,25 +73,34 @@ html {
   -webkit-appearance: none;
   appearance: none;
   pointer-events: auto;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 9999px;
-  background: theme('colors.white');
-  border: 2px solid theme('colors.velvet-purple');
-  box-shadow: theme('boxShadow.xs');
+  background: theme('colors.velvet-golden');
+  border: 3px solid theme('colors.velvet-plum');
+  box-shadow: none;
   cursor: grab;
 }
 .price-range::-moz-range-thumb {
   pointer-events: auto;
-  width: 18px;
-  height: 18px;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
   border-radius: 9999px;
-  background: theme('colors.white');
-  border: 2px solid theme('colors.velvet-purple');
-  box-shadow: theme('boxShadow.xs');
+  background: theme('colors.velvet-golden');
+  border: 3px solid theme('colors.velvet-plum');
+  box-shadow: none;
   cursor: grab;
 }
+.price-range:active::-webkit-slider-thumb,
+.price-range:active::-moz-range-thumb {
+  cursor: grabbing;
+}
 .price-range:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid theme('colors.velvet-golden');
+  outline: 3px solid theme('colors.velvet-golden');
+  outline-offset: 2px;
+}
+.price-range:focus-visible::-moz-range-thumb {
+  outline: 3px solid theme('colors.velvet-golden');
   outline-offset: 2px;
 }

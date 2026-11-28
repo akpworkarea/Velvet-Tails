@@ -1,5 +1,8 @@
+// Numbered circular Tag Shop pagination bar; props: { currentPage, totalPages, onPageChange }.
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { cn } from '@/utils/cn';
+import { recipes } from '@/theme/recipes';
 
 export default function Pagination({ currentPage, totalPages, onPageChange }) {
   if (totalPages <= 1) return null;
@@ -14,21 +17,34 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
     }
   }
 
+  const circleBtn = cn(
+    'w-[42px] h-[42px] sm:w-12 sm:h-12 inline-flex items-center justify-center rounded-full border-3 border-velvet-plum shadow-sticker-sm text-xs sm:text-sm font-extrabold transition-colors duration-fast',
+    recipes.stickerInteractive,
+    recipes.focusRing
+  );
+
   return (
-    <nav aria-label="Pagination" className="flex items-center justify-center gap-1.5 pt-8 font-body">
+    <nav aria-label="Pagination" className="flex items-center justify-center gap-2 pt-6 font-body">
       <button
         type="button"
         disabled={currentPage === 1}
         onClick={() => onPageChange(currentPage - 1)}
-        className="p-2 rounded-lg border border-velvet-line text-velvet-ink hover:bg-velvet-lavender disabled:opacity-30 disabled:hover:bg-transparent"
         aria-label="Previous page"
+        className={cn(
+          circleBtn,
+          'bg-white text-velvet-plum hover:bg-velvet-lavender disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed disabled:transform-none'
+        )}
       >
         <ChevronLeft className="w-4 h-4" />
       </button>
 
       {pages.map((p, idx) =>
         p === '...' ? (
-          <span key={`ellipsis-${idx}`} className="px-2 text-xs text-velvet-muted">
+          <span
+            key={`ellipsis-${idx}`}
+            className="hidden sm:inline-flex px-1.5 text-sm font-extrabold text-velvet-muted"
+            aria-hidden="true"
+          >
             ...
           </span>
         ) : (
@@ -36,11 +52,14 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
             key={p}
             type="button"
             onClick={() => onPageChange(p)}
-            className={`w-9 h-9 rounded-lg text-xs font-semibold transition-colors ${
+            aria-current={currentPage === p ? 'page' : undefined}
+            className={cn(
+              circleBtn,
+              Math.abs(p - currentPage) > 1 && 'hidden sm:inline-flex',
               currentPage === p
-                ? 'bg-velvet-purple text-white shadow-sm'
-                : 'border border-velvet-line text-velvet-ink hover:bg-velvet-lavender'
-            }`}
+                ? 'bg-velvet-purple text-white'
+                : 'bg-white text-velvet-plum hover:bg-velvet-lavender'
+            )}
           >
             {p}
           </button>
@@ -51,8 +70,11 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
         type="button"
         disabled={currentPage === totalPages}
         onClick={() => onPageChange(currentPage + 1)}
-        className="p-2 rounded-lg border border-velvet-line text-velvet-ink hover:bg-velvet-lavender disabled:opacity-30 disabled:hover:bg-transparent"
         aria-label="Next page"
+        className={cn(
+          circleBtn,
+          'bg-white text-velvet-plum hover:bg-velvet-lavender disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed disabled:transform-none'
+        )}
       >
         <ChevronRight className="w-4 h-4" />
       </button>

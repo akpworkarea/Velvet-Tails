@@ -1,23 +1,27 @@
-// Hanging pet-tag product card preserving API cart, wishlist, badge, and price behaviour; props: { product, compact = false, tilt = 'auto' }.
+// Hanging pet-tag product card (and horizontal list row when compact); props: { product, compact = false, tilt = 'auto' }.
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingCart, Heart, Star, Check, SlidersHorizontal, Bell, PawPrint } from 'lucide-react';
+import { ShoppingCart, Heart, Check, SlidersHorizontal, Bell } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { addToCart, selectCartItems } from '@/features/cartSlice';
 import { toggleWishlist, selectIsWished } from '@/features/wishlistSlice';
-import { formatPrice } from '@/utils/formatters';
 import { FEATURES } from '@/config/storeRules';
 import { toast } from '@/utils/toast';
 import { cn } from '@/utils/cn';
 import { recipes } from '@/theme/recipes';
+import ImageFrame from '../ui/ImageFrame';
+import ProductBadge from '../ui/ProductBadge';
+import RatingStars from '../ui/RatingStars';
+import SwatchDots from '../ui/SwatchDots';
+import PriceBlock from '../ui/PriceBlock';
 
 const MAX_PER_ITEM = 10; // server cap is Settings.maxQtyPerItem – the cart reports the real limit
 
 const TILT_MAP = {
-  auto: 'motion-safe:odd:-rotate-1 motion-safe:even:rotate-1 lg:odd:-rotate-[1.5deg] lg:even:rotate-[1.5deg] lg:hover:rotate-0',
-  left: 'motion-safe:-rotate-1 lg:-rotate-[1.5deg] lg:hover:rotate-0',
-  right: 'motion-safe:rotate-1 lg:rotate-[1.5deg] lg:hover:rotate-0',
+  auto: 'motion-safe:odd:-rotate-[0.6deg] motion-safe:even:rotate-[0.6deg] md:odd:-rotate-1 md:even:rotate-1 hover:rotate-0',
+  left: 'motion-safe:-rotate-[0.6deg] md:-rotate-1 hover:rotate-0',
+  right: 'motion-safe:rotate-[0.6deg] md:rotate-1 hover:rotate-0',
   none: '',
 };
 
@@ -28,7 +32,7 @@ export default function ProductCard({ product, compact = false, tilt = 'auto' })
 
   const [added, setAdded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
+
   useEffect(() => {
     if (!added) return undefined;
     const t = setTimeout(() => setAdded(false), 1400);
@@ -39,22 +43,21 @@ export default function ProductCard({ product, compact = false, tilt = 'auto' })
 
   const link = `/products/${product.slug || product._id}`;
   const image = product.images?.[0]?.url || '';
-  const showImage = Boolean(image) && !imgFailed;
   const soldOut = product.inStock === false;
   const hasVariants = !!product.hasVariants;
   const hasDiscount = (product.discountPercent || 0) > 0 && product.originalPrice > product.price;
 
-  // Badges (guide §4.3): Sold out > Bestseller > New > -x% > free labels
+  // Priority: Sold out > Bestseller > New > -x% > free label (1 badge max)
   const badge = soldOut
-    ? { text: 'Sold out', cls: 'bg-velvet-ink text-white border-velvet-plum' }
+    ? { text: 'Sold out', variant: 'soldOut' }
     : product.isBestseller
-      ? { text: 'Bestseller', cls: 'bg-velvet-purple text-white border-velvet-plum' }
+      ? { text: 'Bestseller', variant: 'bestseller' }
       : product.isNewArrival
-        ? { text: 'New', cls: 'bg-velvet-golden text-velvet-plum border-velvet-plum' }
+        ? { text: 'New', variant: 'new' }
         : hasDiscount
-          ? { text: `-${product.discountPercent}%`, cls: 'bg-velvet-purple text-white border-velvet-plum' }
+          ? { text: `-${product.discountPercent}%`, variant: 'discount' }
           : product.badges?.[0]
-            ? { text: product.badges[0], cls: 'bg-velvet-lavender-deep text-velvet-plum border-velvet-plum' }
+            ? { text: product.badges[0], variant: 'free' }
             : null;
 
   const inCartQty = cartItems.filter((i) => i.productId === product._id).reduce((t, i) => t + i.qty, 0);
@@ -82,175 +85,199 @@ export default function ProductCard({ product, compact = false, tilt = 'auto' })
   };
 
   let action;
-  if (soldOut) action = { label: 'Notify me', Icon: Bell, to: link, variant: 'ghost' };
-  else if (hasVariants || product.personalizable) action = { label: hasVariants ? 'Select options' : 'Personalise', Icon: SlidersHorizontal, to: link, variant: 'outline' };
-  else action = { label: atLimit ? 'Max in cart' : added ? 'Added' : 'Add to Cart', Icon: added ? Check : ShoppingCart, onClick: handleAdd, disabled: atLimit || busy };
+  if (soldOut) {
+    action = { label: 'Notify me', Icon: Bell, to: link, variant: 'outline' };
+  } else if (hasVariants || product.personalizable) {
+    action = {
+      label: hasVariants ? 'Select options' : 'Personalise',
+      Icon: SlidersHorizontal,
+      to: link,
+      variant: 'outline',
+    };
+  } else {
+    action = {
+      label: atLimit ? 'Max in cart' : added ? 'Added' : 'Add to Cart',
+      Icon: added ? Check : ShoppingCart,
+      onClick: handleAdd,
+      disabled: atLimit || busy,
+    };
+  }
 
   const btnBase = cn(
-    'w-full min-h-[44px] py-2.5 px-3 rounded-full border-3 border-velvet-plum text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-2',
+    'min-h-[48px] py-2.5 px-4 rounded-full border-3 border-velvet-plum text-xs font-extrabold uppercase tracking-wider inline-flex items-center justify-center gap-2',
     recipes.stickerInteractive,
     recipes.focusRing
   );
+
   const btnCls = action.disabled
-    ? 'bg-velvet-line text-velvet-muted cursor-not-allowed shadow-none'
+    ? 'bg-velvet-lavender text-velvet-muted border-velvet-lavender-deep cursor-not-allowed shadow-none transform-none'
     : action.variant === 'outline'
       ? 'bg-white text-velvet-plum hover:bg-velvet-lavender shadow-sticker-sm'
-      : action.variant === 'ghost'
-        ? 'bg-velvet-lavender text-velvet-plum hover:bg-velvet-lavender-deep shadow-sticker-sm'
-        : added
-          ? 'bg-emerald-600 text-white shadow-sticker-sm'
-          : 'bg-velvet-purple text-white hover:bg-velvet-purple-dark shadow-sticker-sm';
+      : added
+        ? 'bg-velvet-golden text-velvet-plum shadow-sticker-sm'
+        : 'bg-velvet-purple text-white hover:bg-velvet-purple-dark shadow-sticker-sm';
 
   const short = product.shortDescription || '';
 
-  return (
-    <Link
-      to={link}
+  const renderAction = (fullWidth = true) =>
+    action.to ? (
+      <span className={cn(btnBase, btnCls, fullWidth ? 'w-full' : 'w-auto px-5 shrink-0')}>
+        <action.Icon className="w-4 h-4 shrink-0" />
+        <span>{action.label}</span>
+      </span>
+    ) : (
+      <button
+        type="button"
+        onClick={action.onClick}
+        disabled={action.disabled}
+        aria-live="polite"
+        className={cn(btnBase, btnCls, fullWidth ? 'w-full' : 'w-auto px-5 shrink-0')}
+      >
+        <action.Icon className="w-4 h-4 shrink-0" />
+        <span>{action.label}</span>
+      </button>
+    );
+
+  const wishBtn = FEATURES.wishlist && (
+    <button
+      type="button"
+      onClick={handleWish}
+      aria-pressed={!!wished}
+      aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}
       className={cn(
-        'group flex flex-col h-full bg-white rounded-tag-sm md:rounded-tag border-3 border-velvet-plum shadow-sticker-sm md:shadow-sticker font-body',
-        'motion-safe:transition-transform duration-base ease-out motion-safe:hover:-translate-y-0.5',
-        !compact && (TILT_MAP[tilt] || TILT_MAP.auto),
-        recipes.focusRing
+        'w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full border-3 border-velvet-plum transition-colors duration-fast shrink-0',
+        recipes.focusRing,
+        wished ? 'bg-velvet-purple text-white' : 'bg-white text-velvet-plum hover:bg-velvet-lavender'
       )}
     >
-      {/* Hanging tag punch-hole */}
-      <span
-        aria-hidden="true"
-        className="mx-auto mt-3 mb-2 w-5 h-5 shrink-0 rounded-full border-3 border-velvet-plum bg-velvet-page"
-      />
+      <Heart className={cn('w-4 h-4', wished && 'fill-current')} />
+    </button>
+  );
 
-      <div className={cn('px-3 sm:px-3.5', compact && 'px-2.5')}>
-        <div className="relative aspect-square rounded-[20px] border-2 border-velvet-plum bg-velvet-lavender overflow-hidden">
-          {showImage ? (
-            <img
-              src={image}
-              alt={product.title}
-              loading="lazy"
-              decoding="async"
-              onError={() => setImgFailed(true)}
-              className={cn(
-                'w-full h-full object-cover motion-safe:group-hover:scale-105 motion-safe:transition-transform duration-slow',
-                soldOut && 'opacity-70'
-              )}
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-velvet-purple/40" aria-hidden="true">
-              <PawPrint className="w-12 h-12" strokeWidth={1.75} />
-            </div>
-          )}
-
-          {badge && (
-            <span
-              className={cn(
-                'absolute top-2 left-2 px-2.5 py-0.5 rounded-full border-2 text-xs font-extrabold uppercase tracking-wider',
-                badge.cls
-              )}
-            >
-              {badge.text}
-            </span>
-          )}
-
-          {FEATURES.wishlist && (
-            <button
-              type="button"
-              onClick={handleWish}
-              aria-pressed={!!wished}
-              aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}
-              className={cn(
-                'absolute top-1.5 right-1.5 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full border-2 border-velvet-plum transition-colors',
-                recipes.focusRing,
-                wished ? 'bg-velvet-purple text-white' : 'bg-white text-velvet-plum hover:bg-velvet-lavender'
-              )}
-            >
-              <Heart className={cn('w-4 h-4', wished && 'fill-current')} />
-            </button>
-          )}
-
+  if (compact) {
+    return (
+      <Link
+        to={link}
+        className={cn(
+          'group flex flex-row items-stretch gap-3.5 sm:gap-5 p-3.5 sm:p-4 bg-white border-3 border-velvet-plum rounded-card shadow-sticker-sm md:shadow-sticker font-body',
+          'transition-[transform,box-shadow] duration-200 ease-out motion-safe:hover:-translate-y-[2px] hover:shadow-sticker md:hover:shadow-sticker-lg',
+          recipes.focusRing
+        )}
+      >
+        <div className="relative w-28 h-28 sm:w-[140px] sm:h-[140px] shrink-0">
+          <ImageFrame
+            src={image}
+            alt={product.title}
+            aspect="square"
+            radius="sm"
+            className="w-full h-full rounded-[16px] md:rounded-[20px] border-2 border-velvet-plum"
+            imgClassName={cn(
+              'motion-safe:group-hover:scale-105 motion-safe:transition-transform duration-slow',
+              soldOut && 'opacity-55'
+            )}
+          />
+          {badge && <ProductBadge text={badge.text} variant={badge.variant} className="absolute top-2 left-2" />}
           {!soldOut && product.lowStock && (
-            <div className="absolute bottom-2 inset-x-2">
-              <div className="bg-red-50 border-2 border-velvet-plum rounded-full px-2.5 py-0.5 text-center">
-                <span className="text-xs font-extrabold text-red-700 uppercase tracking-wider">
+            <div className="absolute bottom-1.5 inset-x-1.5">
+              <div className="bg-velvet-golden border-2 border-velvet-plum rounded-full px-2 py-0.5 text-center">
+                <span className="text-xs font-extrabold text-velvet-plum uppercase tracking-wider">
                   Only {product.inventory} left
                 </span>
               </div>
             </div>
           )}
         </div>
-      </div>
 
-      <div className={cn('flex flex-col flex-1 items-center text-center', compact ? 'p-3 space-y-1.5' : 'p-3.5 sm:p-4 space-y-2')}>
-        {product.reviewCount > 0 && (
-          <div className="flex items-center justify-center gap-1" aria-label={`Rated ${product.rating} out of 5`}>
-            {[1, 2, 3, 4, 5].map((i) => (
-              <Star
-                key={i}
-                className={cn(
-                  'w-3.5 h-3.5',
-                  i <= Math.round(product.rating) ? 'text-velvet-golden fill-velvet-golden' : 'text-velvet-line fill-velvet-line'
-                )}
-              />
-            ))}
-            <span className="text-xs text-velvet-muted font-bold ml-0.5">({product.reviewCount})</span>
+        <div className="flex flex-col flex-1 min-w-0 justify-between gap-2">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <RatingStars rating={product.rating} count={product.reviewCount} className="justify-start" />
+              <h3 className="font-display font-semibold text-base md:text-[19px] leading-snug text-velvet-plum group-hover:text-velvet-purple transition-colors line-clamp-2">
+                {product.title}
+              </h3>
+              {short && <p className="text-xs text-velvet-muted leading-relaxed line-clamp-2">{short}</p>}
+              <SwatchDots swatches={product.swatches} className="justify-start pt-0.5" />
+            </div>
+            {wishBtn}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <PriceBlock
+              price={product.price}
+              originalPrice={product.originalPrice}
+              priceFrom={product.priceFrom}
+              discountPercent={product.discountPercent}
+              align="left"
+            />
+            {renderAction(false)}
+          </div>
+        </div>
+      </Link>
+    );
+  }
+
+  return (
+    <Link
+      to={link}
+      className={cn(
+        'group relative flex flex-col h-full bg-white rounded-card border-3 border-velvet-plum shadow-sticker-sm md:shadow-sticker font-body pt-9 md:pt-[46px] px-3 pb-3.5 sm:px-3.5 sm:pb-4',
+        'transition-[transform,box-shadow] duration-200 ease-out motion-safe:hover:-translate-y-[3px] hover:shadow-sticker md:hover:shadow-sticker-lg',
+        TILT_MAP[tilt] || TILT_MAP.auto,
+        recipes.focusRing
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="absolute top-3 left-1/2 -translate-x-1/2 w-4 h-4 md:w-5 md:h-5 rounded-full border-3 border-velvet-plum bg-velvet-page"
+      />
+
+      <div className="relative">
+        <ImageFrame
+          src={image}
+          alt={product.title}
+          aspect="square"
+          radius="sm"
+          className="rounded-[16px] md:rounded-[20px] border-2 border-velvet-plum"
+          imgClassName={cn(
+            'motion-safe:group-hover:scale-105 motion-safe:transition-transform duration-slow',
+            soldOut && 'opacity-55'
+          )}
+        />
+
+        {badge && <ProductBadge text={badge.text} variant={badge.variant} className="absolute top-2.5 left-2.5" />}
+
+        {FEATURES.wishlist && <div className="absolute top-2 right-2">{wishBtn}</div>}
+
+        {!soldOut && product.lowStock && (
+          <div className="absolute bottom-2 inset-x-2">
+            <div className="bg-velvet-golden border-2 border-velvet-plum rounded-full px-2.5 py-0.5 text-center">
+              <span className="text-xs font-extrabold text-velvet-plum uppercase tracking-wider">
+                Only {product.inventory} left
+              </span>
+            </div>
           </div>
         )}
+      </div>
 
-        <h3 className={cn('font-display font-semibold text-velvet-plum group-hover:text-velvet-purple transition-colors line-clamp-2', compact ? 'text-sm' : 'text-base')}>
+      <div className="flex flex-col flex-1 items-center text-center pt-3 space-y-2">
+        <RatingStars rating={product.rating} count={product.reviewCount} />
+
+        <h3 className="font-display font-semibold text-base md:text-[19px] leading-snug text-velvet-plum group-hover:text-velvet-purple transition-colors line-clamp-2">
           {product.title}
         </h3>
 
-        {!compact && short && (
-          <p className="text-xs text-velvet-muted leading-relaxed line-clamp-2">{short}</p>
-        )}
+        <SwatchDots swatches={product.swatches} />
 
-        {product.swatches?.length > 0 && (
-          <div className="flex items-center justify-center gap-1.5" aria-label="Available colours">
-            {product.swatches.slice(0, 5).map((s) => (
-              <span
-                key={s.name}
-                title={s.name}
-                className={cn('w-4 h-4 rounded-full border-2 border-velvet-plum', !s.hex && 'bg-velvet-lavender-deep')}
-                style={s.hex ? { backgroundColor: s.hex } : undefined}
-              />
-            ))}
-            {product.swatches.length > 5 && (
-              <span className="text-xs text-velvet-muted font-bold">+{product.swatches.length - 5}</span>
-            )}
-          </div>
-        )}
+        <PriceBlock
+          price={product.price}
+          originalPrice={product.originalPrice}
+          priceFrom={product.priceFrom}
+          discountPercent={product.discountPercent}
+          align="center"
+          className="mt-auto pt-1"
+        />
 
-        <div className="flex items-center justify-center flex-wrap gap-x-2 gap-y-1 mt-auto pt-1">
-          <span className="font-display font-semibold text-base text-velvet-purple">
-            {product.priceFrom ? `From ${formatPrice(product.priceFrom)}` : formatPrice(product.price)}
-          </span>
-          {hasDiscount && !product.priceFrom && (
-            <>
-              <span className="text-xs text-velvet-muted line-through">{formatPrice(product.originalPrice)}</span>
-              <span className="inline-block px-2 py-0.5 rounded-full border-2 border-velvet-plum text-xs font-extrabold text-velvet-plum bg-velvet-golden">
-                {product.discountPercent}% OFF
-              </span>
-            </>
-          )}
-        </div>
-
-        <div className="w-full pt-1">
-          {action.to ? (
-            <span className={cn(btnBase, btnCls)}>
-              <action.Icon className="w-4 h-4" />
-              {action.label}
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={action.onClick}
-              disabled={action.disabled}
-              aria-live="polite"
-              className={cn(btnBase, btnCls)}
-            >
-              <action.Icon className="w-4 h-4" />
-              {action.label}
-            </button>
-          )}
-        </div>
+        <div className="w-full pt-1">{renderAction(true)}</div>
       </div>
     </Link>
   );

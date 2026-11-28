@@ -1,12 +1,12 @@
-// src/components/store/catalog/CatalogListing.jsx
-// Toolbar + filters (sidebar / sheet) + grid + numbered pagination, all server-driven.
-// Used by Shop, Animal, Category, Collection and Search pages.
+// Server-driven product listing with toolbar, filters, grid/list view, and pagination; props: { id, locked, collection, limit, noun, gridClass, emptyHint, onResult }.
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { AlertCircle, Search } from 'lucide-react';
 
 import useProductListing from '@/hooks/useProductListing';
 import { hasActiveFilters } from '@/utils/catalogParams';
+import { cn } from '@/utils/cn';
+import { recipes } from '@/theme/recipes';
 
 import ProductCard from './ProductCard';
 import ProductSkeleton from './ProductSkeleton';
@@ -15,6 +15,9 @@ import FilterSheet from './FilterSheet';
 import ActiveFilters from './ActiveFilters';
 import CatalogToolbar from './CatalogToolbar';
 import Pagination from '../ui/Pagination';
+import StickerCard from '../ui/StickerCard';
+import Button from '../ui/Button';
+import Reveal from '../ui/Reveal';
 
 export default function CatalogListing({
   id = 'catalog',
@@ -41,6 +44,8 @@ export default function CatalogListing({
   const hide = Object.keys(locked).filter((k) => locked[k]);
   const sort = filters.sort || (filters.q ? 'relevance' : 'featured');
   const firstLoad = L.loading && !L.items.length;
+  const skipReveal =
+    isListView || L.page > 1 || hasActiveFilters(filters, locked) || Boolean(filters.sort);
 
   const goToPage = (n) => {
     setFilter('page', n);
@@ -64,9 +69,16 @@ export default function CatalogListing({
         onToggleView={setIsListView}
       />
 
-      <ActiveFilters filters={filters} facets={L.facets} setFilters={setFilters} clearAllFilters={clearAllFilters} hide={hide} className="pt-4" />
+      <ActiveFilters
+        filters={filters}
+        facets={L.facets}
+        setFilters={setFilters}
+        clearAllFilters={clearAllFilters}
+        hide={hide}
+        className="pt-4"
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-8 pt-6">
+      <div className="grid grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)] gap-8 pt-6">
         <div className="hidden lg:block">
           <FilterSidebar {...panelProps} />
         </div>
@@ -75,54 +87,88 @@ export default function CatalogListing({
           {firstLoad ? (
             <ProductSkeleton count={8} />
           ) : L.error ? (
-            <div className="text-center py-14 bg-white rounded-2xl border border-velvet-line p-8 space-y-4 shadow-card" role="alert">
-              <p className="text-sm text-red-600">{L.error}</p>
-              <button type="button" onClick={L.reload} className="px-6 py-2.5 rounded-lg bg-velvet-purple text-white text-xs font-semibold uppercase tracking-wider">
-                Retry Loading
-              </button>
-            </div>
-          ) : L.items.length === 0 ? (
-            <div className="text-center py-14 bg-white rounded-2xl border border-velvet-line p-8 space-y-4 shadow-card">
-              <div className="w-12 h-12 mx-auto rounded-full bg-velvet-lavender text-velvet-purple flex items-center justify-center">
-                <Search className="w-6 h-6" />
+            <StickerCard
+              fill="white"
+              shadow="md"
+              role="alert"
+              className="text-center py-12 px-6 md:p-10 space-y-4"
+            >
+              <div className="w-14 h-14 mx-auto rounded-full border-3 border-velvet-plum bg-velvet-golden text-velvet-plum flex items-center justify-center">
+                <AlertCircle className="w-7 h-7" />
               </div>
-              <h3 className="font-display text-xl text-velvet-ink">No pieces match{filters.q ? ` “${filters.q}”` : ' your filters'}</h3>
+              <p className="text-base font-bold text-velvet-plum">{L.error}</p>
+              <Button type="button" variant="primary" size="md" onClick={L.reload}>
+                Retry Loading
+              </Button>
+            </StickerCard>
+          ) : L.items.length === 0 ? (
+            <StickerCard
+              fill="white"
+              shadow="md"
+              className="text-center py-12 px-6 md:p-10 space-y-4"
+            >
+              <div className="w-14 h-14 mx-auto rounded-full border-3 border-velvet-plum bg-velvet-golden text-velvet-plum flex items-center justify-center">
+                <Search className="w-7 h-7" />
+              </div>
+              <h3 className="font-display font-bold text-2xl text-velvet-plum">
+                No pieces match{filters.q ? ` “${filters.q}”` : ' your filters'}
+              </h3>
               {L.didYouMean && (
                 <p className="text-sm text-velvet-ink">
                   Did you mean{' '}
-                  <button type="button" onClick={() => setFilters({ q: L.didYouMean })} className="font-bold text-velvet-purple underline">
+                  <button
+                    type="button"
+                    onClick={() => setFilters({ q: L.didYouMean })}
+                    className={cn('font-extrabold text-velvet-purple underline rounded px-1', recipes.focusRing)}
+                  >
                     {L.didYouMean}
                   </button>
                   ?
                 </p>
               )}
-              <p className="text-xs text-velvet-muted">{emptyHint}</p>
-              <div className="flex flex-wrap justify-center gap-3">
+              <p className="text-sm text-velvet-muted max-w-md mx-auto">{emptyHint}</p>
+              <div className="flex flex-wrap justify-center gap-3 pt-1">
                 {hasActiveFilters(filters, locked) && (
-                  <button type="button" onClick={clearAllFilters} className="px-5 py-2.5 rounded-lg bg-velvet-purple text-white text-xs font-semibold uppercase tracking-wider">
+                  <Button type="button" variant="primary" size="md" onClick={clearAllFilters}>
                     Clear All Filters
-                  </button>
+                  </Button>
                 )}
-                <Link to="/shop" className="px-5 py-2.5 rounded-lg border border-velvet-purple text-velvet-purple text-xs font-semibold uppercase tracking-wider hover:bg-velvet-lavender">
+                <Link
+                  to="/shop"
+                  className={cn(
+                    'inline-flex items-center justify-center gap-2 rounded-full font-body font-extrabold uppercase tracking-wider text-[15px] md:text-base px-6 py-3 min-h-[48px] bg-white hover:bg-velvet-lavender text-velvet-plum border-3 border-velvet-plum shadow-sticker-sm',
+                    recipes.stickerInteractive,
+                    recipes.focusRing
+                  )}
+                >
                   Browse everything
                 </Link>
               </div>
-            </div>
+            </StickerCard>
           ) : (
             <div
-              className={`transition-opacity ${L.loading ? 'opacity-60' : ''} ${isListView ? 'flex flex-col gap-4' : `grid ${gridClass} gap-3 sm:gap-5`}`}
+              className={cn(
+                'transition-opacity duration-base',
+                L.loading && 'opacity-60',
+                isListView
+                  ? 'flex flex-col gap-4'
+                  : cn('grid gap-x-3 gap-y-[18px] md:gap-x-[18px] md:gap-y-6 lg:gap-[26px]', gridClass)
+              )}
               aria-busy={L.loading}
             >
-              {L.items.map((p) => (
-                <ProductCard key={p._id} product={p} compact={isListView} />
+              {L.items.map((p, idx) => (
+                <Reveal key={p._id} index={idx} disabled={skipReveal} className="h-full">
+                  <ProductCard product={p} compact={isListView} />
+                </Reveal>
               ))}
             </div>
           )}
 
           {!firstLoad && !L.error && L.total > 0 && (
-            <div className="pt-6 mt-10 border-t border-velvet-line/60 text-center">
-              <p className="text-xs text-velvet-muted">
-                Showing <span className="font-bold text-velvet-ink">{last}</span> of <span className="font-bold text-velvet-ink">{L.total}</span> products
+            <div className="pt-6 mt-10 border-t-2 border-dashed border-velvet-plum/30 text-center">
+              <p className="text-xs sm:text-sm text-velvet-muted font-semibold">
+                Showing <span className="font-extrabold text-velvet-plum">{last}</span> of{' '}
+                <span className="font-extrabold text-velvet-plum">{L.total}</span> products
               </p>
               <Pagination currentPage={L.page} totalPages={L.totalPages} onPageChange={goToPage} />
             </div>
@@ -130,7 +176,12 @@ export default function CatalogListing({
         </div>
       </div>
 
-      <FilterSheet isOpen={sheetOpen} onClose={() => setSheetOpen(false)} resultCount={L.total} {...panelProps} />
+      <FilterSheet
+        isOpen={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        resultCount={L.total}
+        {...panelProps}
+      />
     </div>
   );
 }
