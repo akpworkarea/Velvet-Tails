@@ -1,0 +1,97 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Hide number input spinners (scroll buttons) */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+body {
+  margin: 0;
+  font-family: theme('fontFamily.body');
+  background-color: theme('colors.velvet-page');
+  color: theme('colors.velvet-ink');
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Scalloped top edge for the Tag Shop footer */
+.footer-scallop {
+  background-image: radial-gradient(
+    circle at 16px 16px,
+    theme('colors.velvet-plum') 15px,
+    transparent 15.5px
+  );
+  background-size: 32px 16px;
+  background-repeat: repeat-x;
+}
+
+/* Anchor jumps (e.g. #catalog) must clear the sticky header */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Dual-handle price slider (FilterPanel) */
+.price-range {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.price-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: theme('colors.white');
+  border: 2px solid theme('colors.velvet-purple');
+  box-shadow: theme('boxShadow.xs');
+  cursor: grab;
+}
+.price-range::-moz-range-thumb {
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: theme('colors.white');
+  border: 2px solid theme('colors.velvet-purple');
+  box-shadow: theme('boxShadow.xs');
+  cursor: grab;
+}
+.price-range:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid theme('colors.velvet-golden');
+  outline-offset: 2px;
+}
