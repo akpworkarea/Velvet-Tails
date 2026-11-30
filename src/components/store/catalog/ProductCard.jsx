@@ -104,7 +104,7 @@ export default function ProductCard({ product, compact = false, tilt = 'auto' })
   }
 
   const btnBase = cn(
-    'min-h-[48px] py-2.5 px-4 rounded-full border-3 border-velvet-plum text-xs font-extrabold uppercase tracking-wider inline-flex items-center justify-center gap-2',
+    'min-h-[48px] py-2.5 px-2.5 sm:px-4 rounded-full border-3 border-velvet-plum text-sm md:text-[15px] font-extrabold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 sm:gap-2 leading-tight text-center',
     recipes.stickerInteractive,
     recipes.focusRing
   );
@@ -112,7 +112,7 @@ export default function ProductCard({ product, compact = false, tilt = 'auto' })
   const btnCls = action.disabled
     ? 'bg-velvet-lavender text-velvet-muted border-velvet-lavender-deep cursor-not-allowed shadow-none transform-none'
     : action.variant === 'outline'
-      ? 'bg-white text-velvet-plum hover:bg-velvet-lavender shadow-sticker-sm'
+      ? 'bg-white text-velvet-purple hover:bg-velvet-lavender shadow-sticker-sm'
       : added
         ? 'bg-velvet-golden text-velvet-plum shadow-sticker-sm'
         : 'bg-velvet-purple text-white hover:bg-velvet-purple-dark shadow-sticker-sm';
@@ -122,7 +122,7 @@ export default function ProductCard({ product, compact = false, tilt = 'auto' })
   const renderAction = (fullWidth = true) =>
     action.to ? (
       <span className={cn(btnBase, btnCls, fullWidth ? 'w-full' : 'w-auto px-5 shrink-0')}>
-        <action.Icon className="w-4 h-4 shrink-0" />
+        <action.Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
         <span>{action.label}</span>
       </span>
     ) : (
@@ -133,7 +133,7 @@ export default function ProductCard({ product, compact = false, tilt = 'auto' })
         aria-live="polite"
         className={cn(btnBase, btnCls, fullWidth ? 'w-full' : 'w-auto px-5 shrink-0')}
       >
-        <action.Icon className="w-4 h-4 shrink-0" />
+        <action.Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
         <span>{action.label}</span>
       </button>
     );
@@ -166,6 +166,7 @@ export default function ProductCard({ product, compact = false, tilt = 'auto' })
       >
         <div className="relative w-28 h-28 sm:w-[140px] sm:h-[140px] shrink-0">
           <ImageFrame
+            key={image}
             src={image}
             alt={product.title}
             aspect="square"
@@ -233,6 +234,7 @@ export default function ProductCard({ product, compact = false, tilt = 'auto' })
 
       <div className="relative">
         <ImageFrame
+          key={image}
           src={image}
           alt={product.title}
           aspect="square"

@@ -68,6 +68,10 @@ export const tokens = {
       from: { opacity: '0', transform: 'translateY(-4px)' },
       to: { opacity: '1', transform: 'none' },
     },
+    opacityIn: {
+      from: { opacity: '0.25' },
+      to: { opacity: '1' },
+    },
     slideUp: {
       from: { transform: 'translateY(100%)' },
       to: { transform: 'none' },
@@ -75,6 +79,7 @@ export const tokens = {
   },
   animation: {
     fadeIn: 'fadeIn 0.2s ease-out',
+    opacityIn: 'opacityIn 150ms ease-out',
     slideUp: 'slideUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1)',
   },
 };

@@ -1,25 +1,58 @@
-// src/components/orders/OrderStatusBadge.jsx
+// Palette-only Tag Shop order status pill with glyph prefixes; props: { status = 'pending', size = 'sm', className = '' }.
 import React from 'react';
+import { cn } from '@/utils/cn';
 
 const STYLES = {
-  pending: 'bg-amber-100 text-amber-800',
-  confirmed: 'bg-velvet-lavender text-velvet-purple',
-  processing: 'bg-velvet-lavender text-velvet-purple',
-  shipped: 'bg-velvet-golden/25 text-velvet-golden-dark',
-  delivered: 'bg-emerald-100 text-emerald-800',
-  cancelled: 'bg-red-100 text-red-800',
-  refunded: 'bg-stone-200 text-stone-700',
+  pending: {
+    cls: 'bg-white text-velvet-plum border-dashed border-velvet-plum',
+    glyph: '…',
+  },
+  confirmed: {
+    cls: 'bg-velvet-lavender-deep text-velvet-plum border-solid border-velvet-plum',
+    glyph: '•',
+  },
+  processing: {
+    cls: 'bg-velvet-lavender-deep text-velvet-plum border-solid border-velvet-plum',
+    glyph: '•',
+  },
+  shipped: {
+    cls: 'bg-velvet-golden text-velvet-plum border-solid border-velvet-plum',
+    glyph: '→',
+  },
+  delivered: {
+    cls: 'bg-velvet-plum text-white border-solid border-velvet-plum',
+    glyph: '✓',
+  },
+  cancelled: {
+    cls: 'bg-white text-velvet-plum border-dashed border-velvet-plum line-through',
+    glyph: '✕',
+  },
+  refunded: {
+    cls: 'bg-velvet-lavender text-velvet-plum border-dashed border-velvet-plum',
+    glyph: '↺',
+  },
 };
 
-export default function OrderStatusBadge({ status = 'pending', className = '' }) {
+const SIZES = {
+  sm: 'px-3 py-1 text-[11px]',
+  lg: 'px-4 py-1.5 text-[13px]',
+};
+
+export default function OrderStatusBadge({ status = 'pending', size = 'sm', className = '' }) {
   const key = String(status).toLowerCase();
+  const cfg = STYLES[key] || STYLES.confirmed;
+
   return (
     <span
-      className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider whitespace-nowrap ${
-        STYLES[key] || STYLES.confirmed
-      } ${className}`}
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border-2 font-body font-extrabold uppercase tracking-wider leading-none whitespace-nowrap',
+        SIZES[size] || SIZES.sm,
+        cfg.cls,
+        className
+      )}
     >
-      {key.replace(/_/g, ' ')}
+      <span aria-hidden="true">{cfg.glyph}</span>
+      <span>{key.replace(/_/g, ' ')}</span>
     </span>
   );
 }

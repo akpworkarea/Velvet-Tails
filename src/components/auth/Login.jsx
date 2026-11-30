@@ -1,12 +1,17 @@
+// Tag Shop sign-in screen; preserves login dispatch, redirect, and unverified-account prompt.
 import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { login, clearError } from '@/features/authSlice.js';
-import { Lock, Mail, ArrowRight, MailWarning } from 'lucide-react';
+import { Lock, Mail, ArrowRight } from 'lucide-react';
 
 import AuthShell from './AuthShell';
 import ResendVerification from './ResendVerification';
 import FormField from '@/components/store/ui/FormField';
+import InlineAlert from '@/components/store/ui/InlineAlert';
+import Button from '@/components/store/ui/Button';
+import { cn } from '@/utils/cn';
+import { recipes } from '@/theme/recipes';
 
 export default function Login() {
   const [formData, setFormData] = useState({ email: '', password: '' });
@@ -42,22 +47,22 @@ export default function Login() {
       footer={
         <>
           Don’t have an account?{' '}
-          <Link to="/register" className="text-velvet-purple font-semibold hover:underline">
+          <Link
+            to="/register"
+            className={cn(
+              'text-velvet-purple hover:text-velvet-plum font-extrabold underline underline-offset-4 inline-flex items-center min-h-[44px] rounded-lg px-1 transition-colors',
+              recipes.focusRing
+            )}
+          >
             Create an account
           </Link>
         </>
       }
     >
       {error && (
-        <div
-          role="alert"
-          className={`p-3.5 rounded-xl text-xs border flex gap-2.5 ${
-            requiresVerification ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-red-50 border-red-200 text-red-700'
-          }`}
-        >
-          {requiresVerification && <MailWarning className="w-4 h-4 shrink-0 mt-0.5" />}
-          <span>{typeof error === 'string' ? error : 'Something went wrong. Please try again.'}</span>
-        </div>
+        <InlineAlert tone={requiresVerification ? 'soft' : 'error'} role="alert">
+          {typeof error === 'string' ? error : 'Something went wrong. Please try again.'}
+        </InlineAlert>
       )}
 
       {requiresVerification && <ResendVerification email={verificationEmail || formData.email} />}
@@ -87,18 +92,26 @@ export default function Login() {
           onChange={handleChange}
           placeholder="••••••••"
         />
-        <div className="text-right -mt-2">
-          <Link to="/forgot-password" className="text-xs text-velvet-purple font-semibold hover:underline">Forgot password?</Link>
+        <div className="flex justify-end -mt-2">
+          <Link
+            to="/forgot-password"
+            className={cn(
+              'min-h-[44px] inline-flex items-center text-sm font-extrabold text-velvet-purple hover:text-velvet-plum underline underline-offset-4 rounded-lg px-1 transition-colors',
+              recipes.focusRing
+            )}
+          >
+            Forgot password?
+          </Link>
         </div>
 
-        <button
+        <Button
           type="submit"
           disabled={isLoading}
-          className="w-full py-3.5 px-6 rounded-lg bg-velvet-purple hover:bg-velvet-purple-dark text-white font-semibold uppercase tracking-wider text-xs transition-colors shadow-md disabled:opacity-50 flex items-center justify-center gap-2 mt-2"
+          className="w-full h-[56px] md:h-[60px] shadow-sticker-sm disabled:shadow-none mt-2"
         >
           <span>{isLoading ? 'Signing in…' : 'Sign In'}</span>
           <ArrowRight className="w-4 h-4" />
-        </button>
+        </Button>
       </form>
     </AuthShell>
   );

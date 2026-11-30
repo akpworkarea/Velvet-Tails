@@ -1,10 +1,16 @@
-// Totals come from the server's `summary` (guide §4.6). Guests see subtotal only.
+// Totals come from the server's `summary`; guests see subtotal only. Props: { cart, onCheckout, busy }.
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Lock, ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { formatPrice } from '@/utils/formatters';
 import { RETURN_DAYS } from '@/config/storeRules';
+import { cn } from '@/utils/cn';
+import { recipes } from '@/theme/recipes';
+import StickerCard from '../ui/StickerCard';
+import SummaryRow from '../ui/SummaryRow';
+import TotalRow from '../ui/TotalRow';
+import InlineAlert from '../ui/InlineAlert';
 
 export default function OrderSummary({ cart, onCheckout, busy }) {
   const { summary, promo } = cart;
@@ -13,62 +19,116 @@ export default function OrderSummary({ cart, onCheckout, busy }) {
 
   return (
     <div className="space-y-6 font-body">
-      <div className="bg-white border border-velvet-line rounded-3xl p-6 sm:p-8 shadow-card space-y-6">
-        <div className="flex items-center justify-between pb-4 border-b border-velvet-line">
-          <h3 className="font-display font-bold text-xl">Order Summary</h3>
-          <span className="text-xs text-velvet-muted font-bold tracking-wider uppercase">INR</span>
+      <StickerCard
+        fill="white"
+        shadow="lg"
+        className="p-5 md:p-6 lg:p-7 space-y-5 shadow-sticker lg:shadow-sticker-lg"
+      >
+        <div className="flex items-center justify-between gap-3 pb-4 border-b-2 border-dashed border-velvet-plum">
+          <h3 className="font-display font-bold text-xl md:text-2xl text-velvet-plum">Order Summary</h3>
+          <span className="inline-flex items-center px-3 py-0.5 rounded-full bg-velvet-lavender border-2 border-velvet-plum text-xs text-velvet-plum font-extrabold tracking-wider uppercase">
+            INR
+          </span>
         </div>
 
-        <dl className="space-y-3.5 text-xs sm:text-sm">
-          <div className="flex justify-between text-velvet-muted"><dt>Subtotal ({cart.itemCount} {cart.itemCount === 1 ? 'line' : 'lines'})</dt><dd className="font-semibold text-velvet-ink">{formatPrice(summary.subtotal)}</dd></div>
+        <dl className="space-y-3">
+          <SummaryRow
+            label={`Subtotal (${cart.itemCount} ${cart.itemCount === 1 ? 'line' : 'lines'})`}
+            value={formatPrice(summary.subtotal)}
+          />
           {summary.discount > 0 && (
-            <div className="flex justify-between text-emerald-700"><dt>Discount{promo?.code ? ` (${promo.code})` : ''}</dt><dd className="font-bold">−{formatPrice(summary.discount)}</dd></div>
+            <SummaryRow
+              tone="discount"
+              label={`Discount${promo?.code ? ` (${promo.code})` : ''}`}
+              value={formatPrice(summary.discount)}
+            />
           )}
           {guest ? (
-            <div className="flex justify-between text-velvet-muted"><dt>Shipping &amp; tax</dt><dd className="text-[11px]">Calculated at checkout</dd></div>
+            <SummaryRow tone="muted" label="Shipping & tax" value="Calculated at checkout" />
           ) : (
             <>
-              <div className="flex justify-between items-center text-velvet-muted">
-                <dt>Shipping</dt>
-                <dd>{summary.shippingCost === 0 ? <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px] tracking-wider uppercase">Free</span> : <span className="font-semibold text-velvet-ink">{formatPrice(summary.shippingCost)}</span>}</dd>
-              </div>
-              <div className="flex justify-between text-velvet-muted"><dt>Tax</dt><dd className="font-semibold text-velvet-ink">{formatPrice(summary.tax)}</dd></div>
+              <SummaryRow
+                tone={summary.shippingCost === 0 ? 'free' : 'normal'}
+                label="Shipping"
+                value={summary.shippingCost === 0 ? 'Free' : formatPrice(summary.shippingCost)}
+              />
+              <SummaryRow label="Tax" value={formatPrice(summary.tax)} />
             </>
           )}
         </dl>
 
-        <div className="border-t border-velvet-line pt-4 flex justify-between items-baseline">
-          <span className="font-display font-bold text-lg">{guest ? 'Subtotal' : 'Total'}</span>
-          <span className="font-display text-3xl font-bold text-velvet-purple">{formatPrice(summary.total)}</span>
-        </div>
+        <TotalRow label={guest ? 'Subtotal' : 'Total'} value={formatPrice(summary.total)} divider="both" />
 
         {summary.savings > 0 && (
-          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-800 text-center font-semibold flex items-center justify-center gap-1.5"><Sparkles className="w-3.5 h-3.5" /> You’re saving {formatPrice(summary.savings)} on this order</div>
+          <div className="bg-velvet-golden border-3 border-velvet-plum rounded-2xl px-4 py-3 text-xs sm:text-sm text-velvet-plum text-center font-extrabold flex items-center justify-center gap-2">
+            <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>You’re saving {formatPrice(summary.savings)} on this order</span>
+          </div>
         )}
 
         <button
           type="button"
           onClick={onCheckout}
           disabled={!cart.canCheckout || busy}
-          className="w-full py-4 px-6 rounded-xl bg-velvet-purple hover:bg-velvet-purple-dark text-white text-xs font-bold uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          className={cn(
+            'w-full h-[56px] lg:h-[60px] px-6 rounded-full bg-velvet-purple hover:bg-velvet-purple-dark text-white border-3 border-velvet-plum shadow-sticker text-sm sm:text-base font-extrabold uppercase tracking-wider flex items-center justify-center gap-2.5',
+            'disabled:opacity-50 disabled:shadow-none disabled:cursor-not-allowed disabled:transform-none',
+            recipes.stickerInteractive,
+            recipes.focusRing
+          )}
         >
-          <span>{authed ? 'Proceed to checkout' : 'Sign in to checkout'}</span><ArrowRight className="w-4 h-4" />
+          <span>{authed ? 'Proceed to checkout' : 'Sign in to checkout'}</span>
+          <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
         </button>
-        {!cart.canCheckout && cart.items.length > 0 && <p role="alert" className="text-[11px] text-amber-700 text-center">Fix the highlighted items above to continue.</p>}
 
-        <div className="space-y-3 pt-1 text-center">
-          <div className="flex items-center justify-center gap-1.5 text-velvet-muted"><Lock className="w-3.5 h-3.5 text-emerald-600" /><span className="font-medium text-[11px]">Secure checkout powered by PayU</span></div>
+        {!cart.canCheckout && cart.items.length > 0 && (
+          <InlineAlert tone="soft" role="alert">
+            Fix the highlighted items above to continue.
+          </InlineAlert>
+        )}
+
+        <div className="flex items-center justify-center gap-2 text-xs text-velvet-muted font-semibold pt-1">
+          <Lock className="w-4 h-4 text-velvet-plum shrink-0" aria-hidden="true" />
+          <span>Secure checkout powered by PayU</span>
         </div>
 
-        <div className="pt-4 border-t border-velvet-line space-y-3 text-[11px] text-velvet-muted leading-relaxed">
-          <div className="flex items-start gap-2.5"><ShieldCheck className="w-4 h-4 text-velvet-golden shrink-0 mt-0.5" /><div><span className="font-bold text-velvet-ink">{RETURN_DAYS}-day returns:</span> on delivered orders, see our <Link to="/return-policy" className="underline hover:text-velvet-purple">return policy</Link>.</div></div>
+        <div className="pt-4 border-t-2 border-dashed border-velvet-plum/30 text-xs text-velvet-muted leading-relaxed">
+          <div className="flex items-start gap-2.5">
+            <ShieldCheck className="w-4 h-4 text-velvet-plum shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <span className="font-bold text-velvet-plum">{RETURN_DAYS}-day returns:</span> on delivered orders, see our{' '}
+              <Link
+                to="/return-policy"
+                className={cn('font-bold text-velvet-purple underline hover:text-velvet-plum rounded', recipes.focusRing)}
+              >
+                return policy
+              </Link>
+              .
+            </div>
+          </div>
         </div>
-      </div>
+      </StickerCard>
 
-      <div className="bg-velvet-lavender/50 border border-velvet-line rounded-2xl p-5 text-xs flex items-center justify-between gap-4">
-        <div><h5 className="font-bold text-velvet-ink">Need sizing advice?</h5><p className="text-[11px] text-velvet-muted">Our team is happy to help.</p></div>
-        <Link to="/contact" className="shrink-0 px-4 py-2 rounded-lg border border-velvet-purple text-velvet-purple text-[11px] font-bold uppercase tracking-wider hover:bg-white">Contact us</Link>
-      </div>
+      <StickerCard
+        fill="lavender"
+        shadow="sm"
+        className="border-dashed p-5 flex items-center justify-between gap-4"
+      >
+        <div>
+          <h5 className="font-display font-bold text-base text-velvet-plum">Need sizing advice?</h5>
+          <p className="text-xs text-velvet-muted mt-0.5">Our team is happy to help.</p>
+        </div>
+        <Link
+          to="/contact"
+          className={cn(
+            'shrink-0 min-h-[44px] px-5 py-2 rounded-full bg-white hover:bg-velvet-lavender border-3 border-velvet-plum shadow-sticker-sm text-velvet-plum text-xs font-extrabold uppercase tracking-wider inline-flex items-center',
+            recipes.stickerInteractive,
+            recipes.focusRing
+          )}
+        >
+          Contact us
+        </Link>
+      </StickerCard>
     </div>
   );
 }

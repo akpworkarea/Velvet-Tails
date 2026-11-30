@@ -1,9 +1,14 @@
-// "Notify me when back in stock" (POST /api/waitlist) – guide §6.12
+// Back-in-stock waitlist signup sticker card with 409 in-stock handling; props: { product, variant, onInStock }.
 import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Bell, Check } from 'lucide-react';
 import { joinWaitlist } from '@/services/catalogApi';
 import { errMsg } from '@/services/api';
+import StickerCard from '../ui/StickerCard';
+import Button from '../ui/Button';
+import InlineAlert from '../ui/InlineAlert';
+import { cn } from '@/utils/cn';
+import { recipes } from '@/theme/recipes';
 
 export default function NotifyMe({ product, variant, onInStock }) {
   const authed = useSelector((s) => s.auth.isAuthenticated);
@@ -18,7 +23,12 @@ export default function NotifyMe({ product, variant, onInStock }) {
       if (variant?.id) body.variantId = variant.id;
       if (!authed) body.email = email.trim().toLowerCase();
       const { data } = await joinWaitlist(body);
-      setState({ status: 'done', message: data.alreadyOnList ? 'You’re already on the list for this item.' : 'You’re on the list. We’ll email you the moment it’s back.' });
+      setState({
+        status: 'done',
+        message: data.alreadyOnList
+          ? 'You’re already on the list for this item.'
+          : 'You’re on the list. We’ll email you the moment it’s back.',
+      });
     } catch (err) {
       if (err.response?.status === 409 && err.response.data?.inStock) {
         setState({ status: 'idle', message: '' });
@@ -31,17 +41,35 @@ export default function NotifyMe({ product, variant, onInStock }) {
 
   if (state.status === 'done') {
     return (
-      <div role="status" className="flex items-start gap-2.5 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
-        <Check className="w-4 h-4 mt-0.5 shrink-0" /> {state.message}
-      </div>
+      <StickerCard
+        fill="lavenderDeep"
+        shadow="sm"
+        role="status"
+        className="flex items-start gap-3 p-4 text-sm font-bold text-velvet-plum"
+      >
+        <span
+          aria-hidden="true"
+          className="w-7 h-7 rounded-full border-2 border-velvet-plum bg-white text-velvet-purple flex items-center justify-center shrink-0 mt-0.5"
+        >
+          <Check className="w-4 h-4" strokeWidth={3} />
+        </span>
+        <span className="leading-snug">{state.message}</span>
+      </StickerCard>
     );
   }
 
   return (
-    <form onSubmit={submit} className="rounded-2xl border border-velvet-line bg-white p-4 space-y-3">
-      <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-velvet-ink">
-        <Bell className="w-4 h-4 text-velvet-purple" /> Sold out – notify me
+    <StickerCard as="form" onSubmit={submit} fill="white" shadow="sm" className="p-4 sm:p-5 space-y-3.5">
+      <p className="flex items-center gap-2.5 font-display font-bold text-base text-velvet-plum">
+        <span
+          aria-hidden="true"
+          className="w-9 h-9 rounded-full border-2 border-velvet-plum bg-velvet-golden text-velvet-plum flex items-center justify-center shrink-0"
+        >
+          <Bell className="w-4 h-4" />
+        </span>
+        <span>Sold out – notify me</span>
       </p>
+
       {!authed && (
         <input
           type="email"
@@ -51,13 +79,18 @@ export default function NotifyMe({ product, variant, onInStock }) {
           placeholder="your@email.com"
           autoComplete="email"
           aria-label="Email address"
-          className="w-full px-3.5 py-3 sm:py-2.5 text-base sm:text-sm rounded-lg border border-velvet-line focus:outline-none focus:border-velvet-purple focus:ring-2 focus:ring-velvet-purple/20"
+          className={cn(
+            'w-full h-[52px] px-4 text-base rounded-full border-3 border-velvet-plum bg-white text-velvet-ink placeholder:text-velvet-muted',
+            recipes.focusRing
+          )}
         />
       )}
-      <button type="submit" disabled={state.status === 'busy'} className="w-full py-3.5 rounded-lg bg-velvet-purple hover:bg-velvet-purple-dark text-white text-xs font-bold uppercase tracking-wider disabled:opacity-50">
+
+      <Button type="submit" variant="primary" size="lg" disabled={state.status === 'busy'} className="w-full">
         {state.status === 'busy' ? 'Adding…' : 'Notify me when available'}
-      </button>
-      {state.message && <p role="alert" className="text-[11px] text-red-600">{state.message}</p>}
-    </form>
+      </Button>
+
+      <InlineAlert tone="error">{state.message}</InlineAlert>
+    </StickerCard>
   );
 }

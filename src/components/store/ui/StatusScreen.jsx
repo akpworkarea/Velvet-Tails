@@ -1,46 +1,74 @@
-// src/components/store/ui/StatusScreen.jsx
-// One branded "result" screen (payment, email verification, …) so they all look alike.
+// Centred Tag Shop sticker status screen for not-found, payment, and verification states; props: { tone = 'info', eyebrow, title, message, children, actions = [] }.
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Check, X, Mail, Loader2 } from 'lucide-react';
+import { Check } from 'lucide-react';
+import StickerCard from './StickerCard';
+import { cn } from '@/utils/cn';
+import { recipes } from '@/theme/recipes';
 
-const TONES = {
-  success: { wrap: 'bg-emerald-100 text-emerald-700', Icon: Check },
-  error: { wrap: 'bg-red-100 text-red-600', Icon: X },
-  pending: { wrap: 'bg-velvet-lavender text-velvet-purple', Icon: Loader2, spin: true },
-  info: { wrap: 'bg-velvet-lavender text-velvet-purple', Icon: Mail },
+const DISC_TONES = {
+  success: 'bg-velvet-golden border-solid text-velvet-plum',
+  error: 'bg-white border-dashed text-velvet-plum',
+  pending: 'bg-velvet-lavender border-solid text-velvet-purple',
+  info: 'bg-velvet-lavender-deep border-solid text-velvet-plum',
 };
 
 const BUTTON = {
   primary:
-    'bg-velvet-purple hover:bg-velvet-purple-dark text-white shadow-md',
+    'min-h-[56px] bg-velvet-purple hover:bg-velvet-purple-dark text-white border-3 border-velvet-plum shadow-sticker-sm rounded-full px-6 py-3',
   secondary:
-    'border border-velvet-purple text-velvet-purple hover:bg-velvet-lavender',
-  ghost: 'text-velvet-muted hover:text-velvet-purple',
+    'min-h-[52px] bg-white hover:bg-velvet-lavender text-velvet-purple border-3 border-velvet-plum shadow-sticker-sm rounded-full px-6 py-3',
+  ghost:
+    'min-h-[44px] bg-transparent text-velvet-purple hover:bg-velvet-lavender border-3 border-transparent underline underline-offset-4 rounded-full px-4 py-2',
 };
 
 export default function StatusScreen({ tone = 'info', eyebrow, title, message, children, actions = [] }) {
-  const { wrap, Icon, spin } = TONES[tone] || TONES.info;
+  const discCls = DISC_TONES[tone] || DISC_TONES.info;
 
   return (
-    <div className="px-4 py-10 sm:py-20 font-body text-velvet-ink">
-      <div
-        className="max-w-md mx-auto bg-white border border-velvet-line rounded-3xl shadow-card p-7 sm:p-10 text-center space-y-5"
+    <div className="bg-velvet-page px-4 py-10 md:py-16 font-body text-velvet-ink">
+      <StickerCard
+        fill="white"
+        shadow="lg"
+        className="max-w-[520px] md:max-w-[560px] lg:max-w-[520px] mx-auto rounded-[36px] py-8 px-5 md:py-11 md:px-9 text-center space-y-5 shadow-sticker-lg"
         role={tone === 'error' ? 'alert' : 'status'}
         aria-live="polite"
       >
-        <span className={`mx-auto w-16 h-16 rounded-full flex items-center justify-center ${wrap}`}>
-          <Icon className={`w-8 h-8 ${spin ? 'animate-spin' : ''}`} strokeWidth={2} />
+        <span
+          className={cn(
+            'mx-auto w-[84px] h-[84px] rounded-full border-3 border-velvet-plum flex items-center justify-center',
+            discCls
+          )}
+        >
+          {tone === 'success' && <Check className="w-9 h-9" strokeWidth={2.75} aria-hidden="true" />}
+          {tone === 'error' && (
+            <span aria-hidden="true" className="font-display font-bold text-4xl leading-none">
+              !
+            </span>
+          )}
+          {tone === 'info' && (
+            <span aria-hidden="true" className="font-display font-bold text-4xl leading-none">
+              i
+            </span>
+          )}
+          {tone === 'pending' && (
+            <span
+              aria-hidden="true"
+              className="w-[34px] h-[34px] rounded-full border-4 border-velvet-lavender-deep border-t-velvet-purple animate-spin motion-reduce:animate-none"
+            />
+          )}
         </span>
 
         <div className="space-y-2">
           {eyebrow && (
-            <span className="block text-[10px] font-bold uppercase tracking-widest text-velvet-golden-dark">
+            <span className="block text-xs font-extrabold uppercase tracking-[0.14em] text-velvet-gold-ink">
               {eyebrow}
             </span>
           )}
-          <h1 className="font-display text-2xl sm:text-3xl text-velvet-ink">{title}</h1>
-          {message && <p className="text-sm text-velvet-muted leading-relaxed">{message}</p>}
+          <h1 className="font-display font-bold text-[28px] md:text-[32px] leading-tight text-velvet-plum">
+            {title}
+          </h1>
+          {message && <p className="text-sm md:text-base text-velvet-muted leading-relaxed">{message}</p>}
         </div>
 
         {children}
@@ -48,7 +76,12 @@ export default function StatusScreen({ tone = 'info', eyebrow, title, message, c
         {actions.length > 0 && (
           <div className="flex flex-col gap-3 pt-1">
             {actions.map(({ label, to, onClick, variant = 'primary' }) => {
-              const cls = `w-full px-6 py-3.5 rounded-lg text-xs font-bold uppercase tracking-wider text-center transition-colors ${BUTTON[variant]}`;
+              const cls = cn(
+                'w-full text-sm font-extrabold uppercase tracking-wider inline-flex items-center justify-center text-center transition-colors',
+                recipes.stickerInteractive,
+                recipes.focusRing,
+                BUTTON[variant] || BUTTON.primary
+              );
               return to ? (
                 <Link key={label} to={to} className={cls}>
                   {label}
@@ -61,7 +94,7 @@ export default function StatusScreen({ tone = 'info', eyebrow, title, message, c
             })}
           </div>
         )}
-      </div>
+      </StickerCard>
     </div>
   );
 }

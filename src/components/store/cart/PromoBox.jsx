@@ -1,8 +1,12 @@
 // Promo code – validated by the server against the real cart (POST /api/cart/promo). Never computed client-side.
 import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Check, AlertCircle } from 'lucide-react';
 import { applyPromo, removePromo, selectCartBusy } from '@/features/cartSlice';
+import { cn } from '@/utils/cn';
+import { recipes } from '@/theme/recipes';
+import Button from '../ui/Button';
+import InlineAlert from '../ui/InlineAlert';
+import PromoChip from '../ui/PromoChip';
 
 export default function PromoBox({ promo }) {
   const dispatch = useDispatch();
@@ -20,9 +24,11 @@ export default function PromoBox({ promo }) {
   };
 
   return (
-    <div className="space-y-3">
-      <form onSubmit={submit} className="flex gap-2 max-w-sm">
-        <label htmlFor="promo" className="sr-only">Promo code</label>
+    <div className="space-y-3 w-full">
+      <form onSubmit={submit} className="flex flex-col sm:flex-row gap-2.5 w-full lg:max-w-[420px]">
+        <label htmlFor="promo" className="sr-only">
+          Promo code
+        </label>
         <input
           id="promo"
           value={code}
@@ -30,18 +36,23 @@ export default function PromoBox({ promo }) {
           placeholder="Enter code"
           autoCapitalize="characters"
           autoComplete="off"
-          className="flex-1 min-w-0 px-4 py-2.5 rounded-xl border border-velvet-line text-base sm:text-xs uppercase font-medium bg-velvet-cream/40 focus:outline-none focus:border-velvet-purple"
+          className={cn(
+            'w-full sm:flex-1 min-w-0 h-[52px] px-5 rounded-full border-3 border-velvet-plum bg-white text-base uppercase font-bold text-velvet-ink placeholder:text-velvet-muted/70',
+            recipes.focusRing
+          )}
         />
-        <button type="submit" disabled={busy || !code.trim()} className="px-5 py-2.5 rounded-xl bg-velvet-purple hover:bg-velvet-purple-dark text-white text-xs font-bold uppercase tracking-wider disabled:opacity-50">Apply</button>
+        <Button
+          type="submit"
+          disabled={busy || !code.trim()}
+          className="w-full sm:w-auto min-h-[52px] px-7 shrink-0"
+        >
+          Apply
+        </Button>
       </form>
-      {error && <p role="alert" className="text-[11px] text-red-600 flex items-center gap-1.5"><AlertCircle className="w-3.5 h-3.5" />{error}</p>}
-      {promo && (
-        <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium ${promo.applied ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : promo.pending ? 'bg-velvet-lavender text-velvet-purple border-velvet-line' : 'bg-amber-50 text-amber-900 border-amber-200'}`}>
-          {promo.applied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <AlertCircle className="w-3.5 h-3.5" />}
-          <span>{promo.message || promo.code}</span>
-          <button type="button" onClick={() => dispatch(removePromo())} className="ml-1 underline text-[11px]">Remove</button>
-        </div>
-      )}
+
+      {error && <InlineAlert tone="error">{error}</InlineAlert>}
+
+      {promo && <PromoChip promo={promo} onRemove={() => dispatch(removePromo())} />}
     </div>
   );
 }

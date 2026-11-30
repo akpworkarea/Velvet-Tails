@@ -2,11 +2,15 @@
 import { useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { Link } from 'react-router-dom';
-import { Mail, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Mail, ArrowRight } from 'lucide-react';
 import { forgotPassword } from '@/features/authSlice.js';
 import usePageTitle from '@/hooks/usePageTitle';
 import AuthShell from './AuthShell';
 import FormField from '@/components/store/ui/FormField';
+import InlineAlert from '@/components/store/ui/InlineAlert';
+import Button from '@/components/store/ui/Button';
+import { cn } from '@/utils/cn';
+import { recipes } from '@/theme/recipes';
 
 export default function ForgotPassword() {
   usePageTitle('Forgot password');
@@ -23,19 +27,57 @@ export default function ForgotPassword() {
   };
 
   return (
-    <AuthShell eyebrow="Account recovery" title="Reset your" accent="password" subtitle="Enter your email and we’ll send you a secure reset link." footer={<>Remembered it? <Link to="/login" className="text-velvet-purple font-semibold hover:underline">Back to sign in</Link></>}>
+    <AuthShell
+      eyebrow="Account recovery"
+      title="Reset your"
+      accent="password"
+      subtitle="Enter your email and we’ll send you a secure reset link."
+      footer={
+        <>
+          Remembered it?{' '}
+          <Link
+            to="/login"
+            className={cn(
+              'text-velvet-purple hover:text-velvet-plum font-extrabold underline underline-offset-4 inline-flex items-center min-h-[44px] rounded-lg px-1 transition-colors',
+              recipes.focusRing
+            )}
+          >
+            Back to sign in
+          </Link>
+        </>
+      }
+    >
       {state.done ? (
-        <div role="status" className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex gap-2.5">
-          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{state.done} The link expires in 1 hour. Check your spam folder if it doesn’t arrive.</span>
-        </div>
+        <InlineAlert tone="success" role="status">
+          {state.done} The link expires in 1 hour. Check your spam folder if it doesn’t arrive.
+        </InlineAlert>
       ) : (
         <form onSubmit={submit} className="space-y-4">
-          {state.error && <div role="alert" className="p-3.5 rounded-xl text-xs border bg-red-50 border-red-200 text-red-700">{state.error}</div>}
-          <FormField label="Email Address" icon={Mail} type="email" name="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
-          <button type="submit" disabled={state.busy} className="w-full py-3.5 px-6 rounded-lg bg-velvet-purple hover:bg-velvet-purple-dark text-white font-semibold uppercase tracking-wider text-xs shadow-md disabled:opacity-50 flex items-center justify-center gap-2">
-            <span>{state.busy ? 'Sending…' : 'Send reset link'}</span><ArrowRight className="w-4 h-4" />
-          </button>
+          {state.error && (
+            <InlineAlert tone="error" role="alert">
+              {state.error}
+            </InlineAlert>
+          )}
+          <FormField
+            label="Email Address"
+            icon={Mail}
+            type="email"
+            name="email"
+            autoComplete="email"
+            inputMode="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="name@example.com"
+          />
+          <Button
+            type="submit"
+            disabled={state.busy}
+            className="w-full h-[56px] md:h-[60px] shadow-sticker-sm disabled:shadow-none"
+          >
+            <span>{state.busy ? 'Sending…' : 'Send reset link'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </Button>
         </form>
       )}
     </AuthShell>

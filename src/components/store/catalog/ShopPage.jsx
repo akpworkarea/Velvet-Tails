@@ -53,7 +53,7 @@ export default function ShopPage() {
         <StickerCard
           fill="lavenderDeep"
           shadow="lg"
-          className="px-[18px] py-[26px] md:px-7 md:py-8 lg:px-12 lg:py-10 text-center space-y-4"
+          className="px-[18px] py-[26px] md:px-7 md:py-8 lg:px-12 lg:py-10 text-center space-y-4 overflow-hidden"
         >
           <div className="inline-flex items-center px-3.5 py-1 rounded-full bg-white border-2 border-velvet-plum text-xs uppercase tracking-[0.14em] font-extrabold text-velvet-gold-ink">
             The Velvet Tails Collection

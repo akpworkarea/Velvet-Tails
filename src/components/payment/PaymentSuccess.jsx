@@ -1,3 +1,4 @@
+// Payment confirmation polling and redirect status screen; no props.
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
@@ -86,8 +87,8 @@ export default function PaymentSuccess() {
         message="Your payment is confirmed and your order is being prepared."
         actions={actions}
       >
-        <p className="text-xs text-velvet-muted">
-          Taking you to your order in <span className="font-bold text-velvet-ink">{countdown}</span>s…
+        <p className="bg-velvet-lavender border-2 border-dashed border-velvet-plum rounded-2xl p-3.5 text-sm text-velvet-plum leading-relaxed">
+          Taking you to your order in <span className="font-display font-bold text-velvet-purple tabular-nums">{countdown}</span>s…
         </p>
       </StatusScreen>
     );

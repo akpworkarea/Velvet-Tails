@@ -1,8 +1,10 @@
-// src/components/auth/ResendVerification.jsx
-// "Send the link again" with a short cooldown so it can't be spammed.
+// Resend email verification button with 30s cooldown; props: { email, className = '' }.
 import React, { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { resendVerification } from '@/features/authSlice.js';
+import InlineAlert from '@/components/store/ui/InlineAlert';
+import { cn } from '@/utils/cn';
+import { recipes } from '@/theme/recipes';
 
 const COOLDOWN_SECONDS = 30;
 
@@ -35,23 +37,40 @@ export default function ResendVerification({ email, className = '' }) {
   };
 
   return (
-    <div className={`space-y-2 ${className}`}>
+    <div className={cn('space-y-3', className)}>
       <button
         type="button"
         onClick={handleResend}
         disabled={sending || cooldown > 0}
-        className="w-full py-3 rounded-lg border border-velvet-purple text-velvet-purple hover:bg-velvet-lavender text-xs font-bold uppercase tracking-wider transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        className={cn(
+          'w-full min-h-[52px] px-6 py-3 rounded-full bg-white hover:bg-velvet-lavender border-3 border-velvet-plum shadow-sticker-sm text-velvet-purple text-[13px] font-extrabold uppercase tracking-wider transition-colors',
+          'disabled:opacity-50 disabled:shadow-none disabled:transform-none disabled:cursor-not-allowed',
+          recipes.stickerInteractive,
+          recipes.focusRing
+        )}
       >
         {sending ? 'Sending…' : cooldown > 0 ? `Resend available in ${cooldown}s` : 'Resend verification email'}
       </button>
-      {feedback.text && (
-        <p
-          role={feedback.type === 'error' ? 'alert' : 'status'}
-          className={`text-[11px] text-center ${feedback.type === 'error' ? 'text-red-600' : 'text-emerald-700'}`}
-        >
-          {feedback.text}
-        </p>
-      )}
+
+      {feedback.text &&
+        (feedback.type === 'ok' ? (
+          <InlineAlert tone="success" role="status" className="text-[13px]">
+            {feedback.text}
+          </InlineAlert>
+        ) : (
+          <p
+            role="alert"
+            className="flex items-center justify-center gap-2 text-[13px] font-bold text-velvet-plum text-center"
+          >
+            <span
+              aria-hidden="true"
+              className="w-5 h-5 rounded-full bg-velvet-golden border-2 border-velvet-plum text-velvet-plum text-xs font-extrabold inline-flex items-center justify-center shrink-0"
+            >
+              !
+            </span>
+            <span>{feedback.text}</span>
+          </p>
+        ))}
     </div>
   );
 }

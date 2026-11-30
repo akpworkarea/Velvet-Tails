@@ -1,6 +1,8 @@
-// src/components/account/AddressForm.jsx – shared by checkout + address book (rules: guide §4.2)
+// Shared address form used by checkout and account address book; props: { initial, onSubmit, onCancel, submitLabel = 'Save address', showLabel = true, showDefault = true }.
 import React, { useState } from 'react';
 import FormField from '@/components/store/ui/FormField';
+import Button from '@/components/store/ui/Button';
+import InlineAlert from '@/components/store/ui/InlineAlert';
 import { errMsg } from '@/services/api';
 import { cleanPhone, validateAddress } from '@/utils/address';
 
@@ -39,7 +41,7 @@ export default function AddressForm({ initial, onSubmit, onCancel, submitLabel =
   };
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4">
+    <form onSubmit={submit} noValidate className="space-y-4 font-body">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {showLabel && <FormField className="sm:col-span-2" label="Label" name="label" maxLength={30} value={f.label} onChange={set} placeholder="Home, Work…" />}
         <FormField className="sm:col-span-2" label="Full name" required name="name" autoComplete="name" value={f.name} onChange={set} error={errors.name} placeholder="e.g. Aditi Sharma" />
@@ -50,14 +52,26 @@ export default function AddressForm({ initial, onSubmit, onCancel, submitLabel =
         <FormField className="sm:col-span-2" label="Pincode" required name="pincode" autoComplete="postal-code" inputMode="numeric" value={f.pincode} onChange={set} error={errors.pincode} placeholder="6-digit postal code" />
       </div>
       {showDefault && (
-        <label className="flex items-center gap-2.5 text-xs text-velvet-ink cursor-pointer">
-          <input type="checkbox" checked={!!f.isDefault} onChange={(e) => setF((p) => ({ ...p, isDefault: e.target.checked }))} className="w-4 h-4 accent-velvet-purple" /> Make this my default address
+        <label className="min-h-[44px] inline-flex items-center gap-3 text-sm font-semibold text-velvet-plum cursor-pointer">
+          <input
+            type="checkbox"
+            checked={!!f.isDefault}
+            onChange={(e) => setF((p) => ({ ...p, isDefault: e.target.checked }))}
+            className="w-5 h-5 accent-velvet-purple rounded border-2 border-velvet-plum"
+          />
+          <span>Make this my default address</span>
         </label>
       )}
-      {serverError && <p role="alert" className="text-xs text-red-600">{serverError}</p>}
-      <div className="flex gap-3">
-        <button type="submit" disabled={busy} className="px-6 py-3 rounded-lg bg-velvet-purple hover:bg-velvet-purple-dark text-white text-xs font-bold uppercase tracking-wider disabled:opacity-50">{busy ? 'Saving…' : submitLabel}</button>
-        {onCancel && <button type="button" onClick={onCancel} className="px-6 py-3 rounded-lg border border-velvet-line text-xs font-bold uppercase tracking-wider text-velvet-muted hover:text-velvet-ink">Cancel</button>}
+      {serverError && <InlineAlert tone="error">{serverError}</InlineAlert>}
+      <div className="flex flex-col sm:flex-row gap-3 pt-1">
+        <Button type="submit" disabled={busy} className="w-full sm:w-auto min-h-[52px] px-7">
+          {busy ? 'Saving…' : submitLabel}
+        </Button>
+        {onCancel && (
+          <Button type="button" variant="outline" onClick={onCancel} className="w-full sm:w-auto min-h-[52px] px-7">
+            Cancel
+          </Button>
+        )}
       </div>
     </form>
   );

@@ -18,6 +18,7 @@ import EditorialCards from '../sections/EditorialCards';
 import FeatureTiles from '../sections/FeatureTiles';
 import TestimonialGrid from '../sections/TestimonialGrid';
 import NewsletterStrip from '../ui/NewsletterStrip';
+import Reveal from '../ui/Reveal';
 import CatalogSection from './CatalogSection';
 
 export default function CollectionPage({ config }) {
@@ -77,20 +78,26 @@ export default function CollectionPage({ config }) {
   const { hero, philosophy, spotlight, closing } = config;
 
   return (
-    <div className="space-y-14 sm:space-y-20 pb-6 font-body text-velvet-ink overflow-x-clip">
+    <div className="space-y-14 md:space-y-[72px] lg:space-y-[88px] pb-6 font-body text-velvet-ink text-base md:text-[17px] leading-[1.6] overflow-x-clip">
       <CollectionHero {...hero} breadcrumbs={config.breadcrumbs} featured={sh.featured} />
       <TrustStrip items={config.trust} />
-      <CategoryArchGrid {...config.categories} items={tiles} />
-      <SplitFeature {...philosophy} />
-      <ProductShelf {...config.bestsellers} products={sh.bestsellers} loading={loading} />
-      <SpotlightBanner {...spotlight} chips={chips} cta={{ label: spotlight.cta.label, to: collectionLink(config.path, spotlight.cta) }} />
-      <EditorialCards {...config.essentials} items={essentials} />
-      <ProductShelf {...config.fresh} products={sh.fresh} loading={loading} />
-      <FeatureTiles {...config.why} />
-      <TestimonialGrid {...config.testimonials} items={testimonials} />
-      <SpotlightBanner {...closing} flip />
+      <Reveal><CategoryArchGrid {...config.categories} items={tiles} /></Reveal>
+      <Reveal><SplitFeature {...philosophy} /></Reveal>
+      <Reveal><ProductShelf {...config.bestsellers} products={sh.bestsellers} loading={loading} /></Reveal>
+      <Reveal>
+        <SpotlightBanner
+          {...spotlight}
+          chips={chips}
+          cta={{ label: spotlight.cta.label, to: collectionLink(config.path, spotlight.cta) }}
+        />
+      </Reveal>
+      <Reveal><EditorialCards {...config.essentials} items={essentials} /></Reveal>
+      <Reveal><ProductShelf {...config.fresh} products={sh.fresh} loading={loading} /></Reveal>
+      <Reveal><FeatureTiles {...config.why} /></Reveal>
+      <Reveal><TestimonialGrid {...config.testimonials} items={testimonials} /></Reveal>
+      <Reveal><SpotlightBanner {...closing} flip /></Reveal>
       <CatalogSection {...config.catalog} locked={{ pet, category }} />
-      <NewsletterStrip />
+      <Reveal><NewsletterStrip /></Reveal>
     </div>
   );
 }

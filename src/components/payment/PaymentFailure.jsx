@@ -1,3 +1,4 @@
+// PayU failure status screen; no props.
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import StatusScreen from '@/components/store/ui/StatusScreen';
 
@@ -19,7 +20,7 @@ export default function PaymentFailure() {
         { label: 'Continue shopping', onClick: () => navigate('/shop'), variant: 'ghost' },
       ]}
     >
-      <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3.5 leading-relaxed">
+      <p className="text-sm text-velvet-plum bg-velvet-lavender border-2 border-dashed border-velvet-plum rounded-2xl p-3.5 leading-relaxed">
         Your items are still in your cart and no order was kept. If money was deducted, it will be refunded automatically. Contact us if you need help.
       </p>
     </StatusScreen>

@@ -1,12 +1,17 @@
+// Tag Shop create-account screen; preserves registration flow and post-signup InboxNotice state.
 import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, Link } from 'react-router-dom';
 import { register, clearError, clearRegistrationState } from '@/features/authSlice.js';
-import { User, Mail, Lock, ArrowRight, MailCheck } from 'lucide-react';
+import { User, Mail, Lock, ArrowRight } from 'lucide-react';
 
 import AuthShell from './AuthShell';
-import ResendVerification from './ResendVerification';
+import InboxNotice from './InboxNotice';
 import FormField from '@/components/store/ui/FormField';
+import InlineAlert from '@/components/store/ui/InlineAlert';
+import Button from '@/components/store/ui/Button';
+import { cn } from '@/utils/cn';
+import { recipes } from '@/theme/recipes';
 
 export default function Register() {
   const [formData, setFormData] = useState({ name: '', email: '', password: '' });
@@ -46,23 +51,19 @@ export default function Register() {
         footer={
           <>
             Already verified?{' '}
-            <Link to="/login" className="text-velvet-purple font-semibold hover:underline">
+            <Link
+              to="/login"
+              className={cn(
+                'text-velvet-purple hover:text-velvet-plum font-extrabold underline underline-offset-4 inline-flex items-center min-h-[44px] rounded-lg px-1 transition-colors',
+                recipes.focusRing
+              )}
+            >
               Sign in
             </Link>
           </>
         }
       >
-        <div className="space-y-5 text-center lg:text-left">
-          <span className="mx-auto lg:mx-0 w-14 h-14 rounded-full bg-velvet-lavender text-velvet-purple flex items-center justify-center">
-            <MailCheck className="w-7 h-7" />
-          </span>
-          <p className="text-sm text-velvet-muted leading-relaxed">
-            {registrationMessage || 'We’ve sent a verification link to'}{' '}
-            <span className="font-semibold text-velvet-ink break-all">{formData.email}</span>. Open it to activate your
-            account. It may take a minute, and check your spam folder too.
-          </p>
-          <ResendVerification email={formData.email} />
-        </div>
+        <InboxNotice email={formData.email} message={registrationMessage} />
       </AuthShell>
     );
   }
@@ -76,16 +77,22 @@ export default function Register() {
       footer={
         <>
           Already have an account?{' '}
-          <Link to="/login" className="text-velvet-purple font-semibold hover:underline">
+          <Link
+            to="/login"
+            className={cn(
+              'text-velvet-purple hover:text-velvet-plum font-extrabold underline underline-offset-4 inline-flex items-center min-h-[44px] rounded-lg px-1 transition-colors',
+              recipes.focusRing
+            )}
+          >
             Sign in
           </Link>
         </>
       }
     >
       {error && (
-        <div role="alert" className="p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
+        <InlineAlert tone="error" role="alert">
           {typeof error === 'string' ? error : 'Something went wrong. Please try again.'}
-        </div>
+        </InlineAlert>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -126,14 +133,14 @@ export default function Register() {
           placeholder="Create a password"
         />
 
-        <button
+        <Button
           type="submit"
           disabled={isLoading}
-          className="w-full py-3.5 px-6 rounded-lg bg-velvet-purple hover:bg-velvet-purple-dark text-white font-semibold uppercase tracking-wider text-xs transition-colors shadow-md disabled:opacity-50 flex items-center justify-center gap-2 mt-2"
+          className="w-full h-[56px] md:h-[60px] shadow-sticker-sm disabled:shadow-none mt-2"
         >
           <span>{isLoading ? 'Creating account…' : 'Create Account'}</span>
           <ArrowRight className="w-4 h-4" />
-        </button>
+        </Button>
       </form>
     </AuthShell>
   );

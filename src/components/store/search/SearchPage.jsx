@@ -1,4 +1,4 @@
-// src/components/store/search/SearchPage.jsx – /search?q= (GET /api/products?q=&facets=all)
+// src/components/store/search/SearchPage.jsx – /search?q= (GET /api/products?q=&facets=all) in Tag Shop style.
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
@@ -6,9 +6,15 @@ import { Search, X } from 'lucide-react';
 import usePageTitle from '@/hooks/usePageTitle';
 import useFetch from '@/hooks/useFetch';
 import { getPopularSearches } from '@/services/catalogApi';
+import { cn } from '@/utils/cn';
+import { recipes } from '@/theme/recipes';
+
 import CatalogListing from '../catalog/CatalogListing';
 import Container from '../sections/Container';
+import Breadcrumbs from '../ui/Breadcrumbs';
+import StickerCard from '../ui/StickerCard';
 import NewsletterStrip from '../ui/NewsletterStrip';
+import Reveal from '../ui/Reveal';
 
 function SearchForm({ q, onSubmit }) {
   const [draft, setDraft] = useState(q);
@@ -16,9 +22,10 @@ function SearchForm({ q, onSubmit }) {
     e.preventDefault();
     onSubmit(draft.trim());
   };
+
   return (
-    <form onSubmit={submit} role="search" className="relative max-w-xl mx-auto flex items-center">
-      <Search className="w-4 h-4 absolute left-4 text-velvet-muted pointer-events-none" />
+    <form onSubmit={submit} role="search" className="relative max-w-[580px] mx-auto flex items-center">
+      <Search className="w-5 h-5 absolute left-[18px] text-velvet-plum pointer-events-none" />
       <input
         type="search"
         value={draft}
@@ -26,14 +33,34 @@ function SearchForm({ q, onSubmit }) {
         onChange={(e) => setDraft(e.target.value)}
         placeholder="Search collars, treats, beds, bowls…"
         aria-label="Search products"
-        className="w-full pl-11 pr-24 py-3.5 rounded-xl border border-velvet-line bg-white text-base sm:text-sm focus:outline-none focus:border-velvet-purple focus:ring-2 focus:ring-velvet-purple/20"
+        className={cn(
+          'w-full h-[54px] md:h-[58px] pl-[52px] pr-[144px] rounded-full border-3 border-velvet-plum bg-white shadow-sticker-sm text-base text-velvet-plum placeholder:text-velvet-muted',
+          recipes.focusRing
+        )}
       />
       {draft && (
-        <button type="button" aria-label="Clear search" onClick={() => { setDraft(''); onSubmit(''); }} className="absolute right-[5.25rem] p-1 text-velvet-muted hover:text-velvet-ink">
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => {
+            setDraft('');
+            onSubmit('');
+          }}
+          className={cn(
+            'absolute right-[104px] w-11 h-11 flex items-center justify-center rounded-full text-velvet-muted hover:text-velvet-plum transition-colors',
+            recipes.focusRing
+          )}
+        >
           <X className="w-4 h-4" />
         </button>
       )}
-      <button type="submit" className="absolute right-1.5 px-4 py-2 rounded-lg bg-velvet-purple hover:bg-velvet-purple-dark text-white text-[11px] font-bold uppercase tracking-wider">
+      <button
+        type="submit"
+        className={cn(
+          'absolute right-1.5 h-11 min-h-[44px] px-5 rounded-full bg-velvet-purple hover:bg-velvet-purple-dark text-white border-2 border-velvet-plum text-xs font-extrabold uppercase tracking-wider transition-colors',
+          recipes.focusRing
+        )}
+      >
         Search
       </button>
     </form>
@@ -51,24 +78,30 @@ export default function SearchPage() {
   const go = (term) => setParams({ q: term });
 
   return (
-    <div className="space-y-8 py-6 font-body text-velvet-ink">
-      <Container className="space-y-6">
-        <nav className="text-xs text-velvet-muted flex items-center gap-2" aria-label="Breadcrumb">
-          <Link to="/" className="hover:text-velvet-purple">Home</Link>
-          <span>/</span>
-          <span className="text-velvet-ink font-semibold">Search</span>
-        </nav>
+    <div className="space-y-14 md:space-y-[72px] lg:space-y-[88px] py-4 md:py-6 font-body text-velvet-ink text-base md:text-[17px] leading-[1.6] overflow-x-clip">
+      <Container>
+        <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Search' }]} />
 
-        <div className="bg-gradient-to-br from-velvet-lavender/60 via-white to-velvet-cream/60 border border-velvet-line rounded-3xl p-6 sm:p-10 text-center space-y-5 shadow-card">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-velvet-golden-dark">Search the atelier</p>
-          <h1 className="text-3xl sm:text-4xl font-display">
+        <StickerCard
+          fill="lavenderDeep"
+          shadow="lg"
+          className="rounded-[36px] p-6 py-7 md:py-11 md:px-8 text-center space-y-5"
+        >
+          <p className={recipes.eyebrow}>Search the atelier</p>
+          <h1 className="font-display font-semibold text-velvet-plum leading-[1.08] text-[34px] md:text-[42px] lg:text-[52px]">
             {q ? (
               <>
-                Results for <span className="font-accent italic text-velvet-purple">“{q}”</span>
+                Results for{' '}
+                <span className="inline-block bg-velvet-golden text-velvet-plum px-3 py-0.5 rounded-2xl border-2 border-velvet-plum -rotate-1">
+                  “{q}”
+                </span>
               </>
             ) : (
               <>
-                What is your companion <span className="font-accent italic text-velvet-purple">looking for?</span>
+                What is your companion{' '}
+                <span className="inline-block bg-velvet-golden text-velvet-plum px-3 py-0.5 rounded-2xl border-2 border-velvet-plum -rotate-1">
+                  looking for?
+                </span>
               </>
             )}
           </h1>
@@ -76,33 +109,60 @@ export default function SearchPage() {
           <SearchForm key={q} q={q} onSubmit={(next) => setParams(next ? { q: next } : {})} />
 
           {terms.length > 0 && (
-            <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-velvet-muted">
-              <span>Popular:</span>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-velvet-plum">
+                Popular:
+              </span>
               {terms.map((t) => (
-                <button key={t} type="button" onClick={() => go(t)} className="px-3 py-1 rounded-full bg-white border border-velvet-line text-velvet-ink hover:border-velvet-purple hover:text-velvet-purple transition-colors">
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => go(t)}
+                  className={cn(
+                    'inline-flex items-center min-h-[44px] px-4 py-2 rounded-full bg-white border-2 border-velvet-plum shadow-sticker-sm text-xs font-extrabold text-velvet-plum hover:bg-velvet-golden transition-colors',
+                    recipes.stickerInteractive,
+                    recipes.focusRing
+                  )}
+                >
                   {t}
                 </button>
               ))}
             </div>
           )}
-        </div>
+        </StickerCard>
       </Container>
 
       <Container>
         {q ? (
-          <CatalogListing key={q} noun="results" emptyHint="Check the spelling, try a more general word, or browse a category." />
+          <CatalogListing
+            key={q}
+            noun="results"
+            emptyHint="Check the spelling, try a more general word, or browse a category."
+          />
         ) : (
-          <div className="text-center py-14 bg-white rounded-3xl border border-velvet-line shadow-card text-sm text-velvet-muted">
+          <StickerCard
+            fill="white"
+            shadow="sm"
+            className="text-center py-12 px-6 text-base text-velvet-muted"
+          >
             Type something above, or{' '}
-            <Link to="/shop" className="font-bold text-velvet-purple hover:underline">
+            <Link
+              to="/shop"
+              className={cn(
+                'inline-flex items-center min-h-[44px] font-extrabold text-velvet-purple underline underline-offset-4 decoration-2 hover:text-velvet-plum transition-colors rounded px-1',
+                recipes.focusRing
+              )}
+            >
               browse everything
             </Link>
             .
-          </div>
+          </StickerCard>
         )}
       </Container>
 
-      <NewsletterStrip />
+      <Reveal>
+        <NewsletterStrip />
+      </Reveal>
     </div>
   );
 }

@@ -1,6 +1,7 @@
-// Placed → Paid → Preparing → Shipped → Delivered, derived from the order (guide §12)
+// Placed → Paid → Preparing → Shipped → Delivered timeline derived from order (guide §12); props: { order }.
 import React from 'react';
 import { Check, X } from 'lucide-react';
+import { cn } from '@/utils/cn';
 
 export default function OrderTimeline({ order }) {
   const status = order?.status || 'pending';
@@ -23,18 +24,55 @@ export default function OrderTimeline({ order }) {
     <ol className="flex items-start" aria-label="Order progress">
       {steps.map((s, i) => {
         const last = i === steps.length - 1;
+        const isCurrent = i === current;
+        const nextDone = !last && steps[i + 1].done && !cancelled;
+
         return (
-          <li key={s.label} className="flex-1 flex flex-col items-center text-center relative">
-            {!last && <span aria-hidden="true" className={`absolute top-3.5 left-1/2 w-full h-0.5 ${steps[i + 1].done && !cancelled ? 'bg-velvet-purple' : 'bg-velvet-line'}`} />}
+          <li key={s.label} className="flex-1 flex flex-col items-center text-center relative px-0.5">
+            {!last && (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'absolute top-4 sm:top-[19px] left-1/2 w-full border-t-[3px]',
+                  nextDone
+                    ? 'border-solid border-velvet-plum'
+                    : 'border-dashed border-velvet-plum/45'
+                )}
+              />
+            )}
             <span
-              aria-current={i === current ? 'step' : undefined}
-              className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold border-2 ${
-                s.bad ? 'bg-red-600 border-red-600 text-white' : s.done ? 'bg-velvet-purple border-velvet-purple text-white' : 'bg-white border-velvet-line text-velvet-muted'
-              }`}
+              aria-current={isCurrent ? 'step' : undefined}
+              className={cn(
+                'relative z-10 w-8 h-8 sm:w-[38px] sm:h-[38px] rounded-full flex items-center justify-center text-xs sm:text-sm font-display font-bold border-3 border-velvet-plum transition-colors',
+                s.bad
+                  ? 'bg-white border-dashed text-velvet-plum'
+                  : isCurrent
+                    ? 'bg-velvet-golden text-velvet-plum ring-2 ring-white ring-offset-2 ring-offset-velvet-plum'
+                    : s.done
+                      ? 'bg-velvet-purple text-white'
+                      : 'bg-white text-velvet-muted'
+              )}
             >
-              {s.bad ? <X className="w-3.5 h-3.5" /> : s.done ? <Check className="w-3.5 h-3.5" /> : i + 1}
+              {s.bad ? (
+                <X className="w-4 h-4" strokeWidth={2.75} />
+              ) : s.done ? (
+                <Check className="w-4 h-4" strokeWidth={3} />
+              ) : (
+                i + 1
+              )}
             </span>
-            <span className={`mt-2 text-[10px] sm:text-xs font-semibold ${s.bad ? 'text-red-700' : s.done ? 'text-velvet-ink' : 'text-velvet-muted'}`}>{s.label}</span>
+            <span
+              className={cn(
+                'mt-2.5 text-[11px] sm:text-[13px] leading-tight',
+                s.bad
+                  ? 'font-extrabold text-velvet-plum line-through'
+                  : s.done
+                    ? 'font-extrabold text-velvet-plum'
+                    : 'font-semibold text-velvet-muted'
+              )}
+            >
+              {s.label}
+            </span>
           </li>
         );
       })}
