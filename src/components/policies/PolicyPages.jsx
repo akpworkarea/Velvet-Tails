@@ -1,40 +1,204 @@
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowLeft, Minus, Plus } from 'lucide-react';
+import StickerCard from '@/components/store/ui/StickerCard';
+import { cn } from '@/utils/cn';
+import { recipes } from '@/theme/recipes';
+
+function splitTitleAccent(title = '') {
+  const words = String(title).trim().split(/\s+/);
+  if (words.length <= 1) return { lead: title, highlight: '' };
+  return {
+    lead: words.slice(0, -1).join(' '),
+    highlight: words[words.length - 1],
+  };
+}
+
+function slugify(text = '') {
+  return (
+    String(text)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'section'
+  );
+}
 
 export default function PolicyPage({ title, children }) {
-    return (
-        <div className="min-h-screen bg-gray-50 py-12">
-            <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-                {/* Header */}
-                <div className="text-center mb-10">
-                    <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-                        {title}
-                    </h1>
-                    <p className="text-gray-600">
-                        Last updated: December 2025
-                    </p>
-                </div>
+  const contentRef = useRef(null);
+  const [toc, setToc] = useState([]);
+  const [activeId, setActiveId] = useState('');
 
-                {/* Content */}
-                <div className="bg-white rounded-2xl shadow-lg p-8 prose prose-purple max-w-none">
-                    {children}
-                </div>
+  useEffect(() => {
+    const root = contentRef.current;
+    if (!root) return undefined;
 
-                {/* Back Link */}
-                <div className="mt-8 text-center">
-                    <Link
-                        to="/products"
-                        className="text-velvet-purple hover:text-velvet-purple/80 font-medium inline-flex items-center gap-2"
-                    >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                        </svg>
-                        Back to Products
-                    </Link>
-                </div>
-            </div>
-        </div>
+    const headings = Array.from(root.querySelectorAll('h2'));
+    const used = new Map();
+    const items = headings.map((h) => {
+      const label = (h.textContent || '').trim();
+      let id = h.id;
+      if (!id) {
+        const base = slugify(label);
+        const count = (used.get(base) || 0) + 1;
+        used.set(base, count);
+        id = count > 1 ? `${base}-${count}` : base;
+        h.id = id;
+      }
+      return { id, label };
+    });
+
+    setToc(items);
+    setActiveId(items[0]?.id || '');
+
+    if (items.length < 3 || typeof IntersectionObserver === 'undefined') {
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target?.id) {
+          setActiveId(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-112px 0px -65% 0px', threshold: 0 }
     );
+
+    headings.forEach((h) => observer.observe(h));
+    return () => observer.disconnect();
+  }, [title]);
+
+  const { lead, highlight } = splitTitleAccent(title);
+  const showToc = toc.length >= 3;
+
+  const renderTocLinks = () => (
+    <ol className="space-y-1.5">
+      {toc.map((item, idx) => {
+        const isCurrent = activeId === item.id;
+        return (
+          <li key={item.id}>
+            <a
+              href={`#${item.id}`}
+              aria-current={isCurrent ? 'location' : undefined}
+              className={cn(
+                'flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-full text-xs font-extrabold transition-colors',
+                recipes.focusRing,
+                isCurrent
+                  ? 'bg-velvet-purple text-white shadow-sticker-sm'
+                  : 'text-velvet-plum hover:bg-velvet-lavender'
+              )}
+            >
+              <span
+                className={cn(
+                  'w-6 h-6 rounded-full border-2 border-velvet-plum text-xs font-extrabold flex items-center justify-center shrink-0',
+                  isCurrent
+                    ? 'bg-velvet-golden text-velvet-plum'
+                    : 'bg-velvet-lavender text-velvet-plum'
+                )}
+              >
+                {idx + 1}
+              </span>
+              <span className="leading-snug">{item.label}</span>
+            </a>
+          </li>
+        );
+      })}
+    </ol>
+  );
+
+  return (
+    <div className="min-h-screen bg-velvet-page font-body text-velvet-ink">
+      <div className="max-w-[1152px] mx-auto px-4 py-7 md:px-6 md:py-9 lg:px-8 lg:py-12">
+        <div className="text-center space-y-3 mb-8 md:mb-10">
+          <p className={recipes.eyebrow}>Legal</p>
+          <h1 className="font-display font-semibold text-velvet-plum leading-[1.08] text-[32px] md:text-[40px] lg:text-[48px]">
+            {lead}
+            {highlight && (
+              <>
+                {' '}
+                <span className="inline-block bg-velvet-golden text-velvet-plum px-3 py-0.5 rounded-2xl border-2 border-velvet-plum -rotate-2">
+                  {highlight}
+                </span>
+              </>
+            )}
+          </h1>
+          <div className="pt-1">
+            <span className="inline-flex items-center px-4 py-1.5 rounded-full bg-velvet-lavender-deep border-2 border-velvet-plum text-xs font-extrabold uppercase tracking-wider text-velvet-plum">
+              Last updated: December 2025
+            </span>
+          </div>
+        </div>
+
+        <div
+          className={cn(
+            showToc
+              ? 'lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8 items-start'
+              : 'max-w-4xl mx-auto'
+          )}
+        >
+          {showToc && (
+            <>
+              <details className="lg:hidden mb-6 bg-white border-3 border-velvet-plum rounded-[28px] shadow-sticker-sm overflow-hidden group">
+                <summary
+                  className={cn(
+                    'list-none cursor-pointer px-5 py-3.5 min-h-[48px] flex items-center justify-between gap-3 font-display font-semibold text-base text-velvet-plum',
+                    recipes.focusRing
+                  )}
+                >
+                  <span>On this page · {toc.length} sections</span>
+                  <span className="w-8 h-8 rounded-full bg-velvet-golden border-2 border-velvet-plum flex items-center justify-center shrink-0">
+                    <Plus className="w-4 h-4 group-open:hidden" aria-hidden="true" />
+                    <Minus className="w-4 h-4 hidden group-open:block" aria-hidden="true" />
+                  </span>
+                </summary>
+                <nav
+                  aria-label="On this page"
+                  className="px-4 pb-4 pt-3 border-t-2 border-dashed border-velvet-plum/20"
+                >
+                  {renderTocLinks()}
+                </nav>
+              </details>
+
+              <aside className="hidden lg:block sticky top-28">
+                <StickerCard fill="white" shadow="md" className="p-5 rounded-[28px] space-y-3">
+                  <p className="font-display font-semibold text-base text-velvet-plum px-1">
+                    On this page
+                  </p>
+                  <nav aria-label="On this page">{renderTocLinks()}</nav>
+                </StickerCard>
+              </aside>
+            </>
+          )}
+
+          <StickerCard
+            fill="white"
+            className="rounded-[28px] md:rounded-[36px] shadow-sticker-sm md:shadow-sticker lg:shadow-sticker-lg px-5 py-[26px] md:p-9 lg:px-14 lg:py-12"
+          >
+            <div ref={contentRef} className="policy-doc max-w-[760px] mx-auto">
+              {children}
+            </div>
+          </StickerCard>
+        </div>
+
+        <div className="mt-8 text-center">
+          <Link
+            to="/products"
+            className={cn(
+              'inline-flex items-center gap-2 min-h-[44px] px-2 text-sm font-extrabold text-velvet-purple underline underline-offset-4 decoration-2 hover:text-velvet-plum transition-colors rounded',
+              recipes.focusRing
+            )}
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            <span>Back to Products</span>
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
 }
+
 
 // Privacy Policy Component
 export function PrivacyPolicy() {
