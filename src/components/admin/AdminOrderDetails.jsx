@@ -5,7 +5,7 @@ import { fetchAdminOrderById, updateOrderStatus, shipOrder, clearError } from '@
 import { formatDate, formatPrice } from '@/utils/formatters.js';
 import { orderStatusCls, paymentStatusCls, statusLabel, NEXT_STATUS } from './ui/orderStyles.js';
 import { toast } from '@/utils/toast.js';
-import ConfirmModal from '@/components/common/ConfirmModal.jsx';
+import ConfirmDialog from './ui/ConfirmDialog.jsx';
 import { downloadPdf, blobErrMsg } from '@/services/api.js';
 
 export default function AdminOrderDetails() {
@@ -381,7 +381,7 @@ export default function AdminOrderDetails() {
             </div>
 
             {/* Ship Order Confirmation Modal */}
-            <ConfirmModal
+            <ConfirmDialog
                 isOpen={showShipModal}
                 onClose={() => setShowShipModal(false)}
                 onConfirm={handleShipOrder}

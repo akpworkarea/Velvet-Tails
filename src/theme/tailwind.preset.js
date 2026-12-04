@@ -1,4 +1,4 @@
-// Tailwind preset deriving all colors, typography, radii, shadows, and helpers from tokens.js.
+// Tailwind preset deriving storefront and Plum Console admin tokens from tokens.js.
 import { tokens } from './tokens.js';
 
 export const velvetPreset = {
@@ -6,13 +6,26 @@ export const velvetPreset = {
     extend: {
       colors: tokens.colors,
       fontFamily: tokens.fontFamily,
-      borderWidth: tokens.borderWidth,
-      borderRadius: tokens.borderRadius,
-      boxShadow: tokens.boxShadow,
+      borderWidth: {
+        ...tokens.borderWidth,
+        ...tokens.admin.borderWidth,
+      },
+      borderRadius: {
+        ...tokens.borderRadius,
+        ...tokens.admin.borderRadius,
+      },
+      boxShadow: {
+        ...tokens.boxShadow,
+        ...tokens.admin.boxShadow,
+      },
       maxWidth: tokens.maxWidth,
       aspectRatio: tokens.aspectRatio,
       backdropBlur: tokens.backdropBlur,
-      spacing: tokens.spacing,
+      spacing: {
+        ...tokens.spacing,
+        ...tokens.admin.spacing,
+      },
+      minHeight: tokens.admin.minHeight,
       transitionDuration: tokens.transitionDuration,
       keyframes: tokens.keyframes,
       animation: tokens.animation,

@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { fetchRefunds, approveRefund, rejectRefund, setFilter, clearError } from '@/features/refundsSlice.js';
 import { formatDate, formatPrice } from '@/utils/formatters.js';
-import ConfirmModal from '@/components/common/ConfirmModal.jsx';
+import ConfirmDialog from './ui/ConfirmDialog.jsx';
 import { toast } from '@/utils/toast.js';
 import { toneCls } from './ui/orderStyles.js';
 
@@ -284,7 +284,7 @@ export default function AdminRefunds() {
 
             {/* Approve Modal */}
             {selectedRefund && (
-                <ConfirmModal
+                <ConfirmDialog
                     isOpen={showApproveModal}
                     onClose={() => setShowApproveModal(false)}
                     onConfirm={confirmApprove}

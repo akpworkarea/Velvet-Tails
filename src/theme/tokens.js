@@ -1,4 +1,4 @@
-// Single source of truth for The Velvet Tails "Tag Shop" design tokens.
+// Single source of truth for The Velvet Tails "Tag Shop" (storefront) and "Plum Console" (admin) design tokens.
 export const tokens = {
   colors: {
     // Existing tokens (preserved for admin, checkout, and account pages)
@@ -81,6 +81,30 @@ export const tokens = {
     fadeIn: 'fadeIn 0.2s ease-out',
     opacityIn: 'opacityIn 150ms ease-out',
     slideUp: 'slideUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1)',
+  },
+  admin: {
+    borderWidth: {
+      console: '1px',
+      'console-strong': '2px',
+    },
+    borderRadius: {
+      console: '10px',
+      'console-md': '12px',
+      'console-lg': '16px',
+    },
+    boxShadow: {
+      console: '0 1px 2px rgba(43, 21, 54, 0.06)',
+      'console-modal': '0 12px 32px rgba(43, 21, 54, 0.25)',
+    },
+    minHeight: {
+      'console-control': '40px',
+      'console-control-sm': '34px',
+      'console-touch': '44px',
+    },
+    spacing: {
+      'console-sidebar': '260px',
+      'console-topbar': '56px',
+    },
   },
 };
 
