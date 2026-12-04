@@ -1,8 +1,26 @@
-// Tag Shop confirmation dialog with Escape/backdrop close and focus restoration; props: { isOpen, onClose, onConfirm, title, message, confirmText = 'Confirm', cancelText = 'Cancel', type = 'danger' }.
+// Tag Shop confirmation dialog shared between Storefront and Admin with Escape close and focus restoration; props: { isOpen, onClose, onConfirm, title, message, confirmText = 'Confirm', cancelText = 'Cancel', type = 'danger' }.
 import React, { useEffect, useId, useRef } from 'react';
-import { AlertTriangle } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { recipes } from '@/theme/recipes';
+import Overlay from '@/components/store/ui/Overlay';
+
+const TONES = {
+  danger: {
+    disc: 'bg-velvet-plum text-velvet-golden',
+    symbol: '!',
+    confirmBtn: 'bg-velvet-plum hover:bg-velvet-plum-soft text-white border-3 border-velvet-plum shadow-sticker-sm',
+  },
+  warning: {
+    disc: 'bg-velvet-golden text-velvet-plum',
+    symbol: '!',
+    confirmBtn: 'bg-velvet-golden hover:bg-velvet-golden-dark text-velvet-plum border-3 border-velvet-plum shadow-sticker-sm',
+  },
+  primary: {
+    disc: 'bg-velvet-lavender-deep text-velvet-purple',
+    symbol: '?',
+    confirmBtn: 'bg-velvet-purple hover:bg-velvet-purple-dark text-white border-3 border-velvet-plum shadow-sticker-sm',
+  },
+};
 
 export default function ConfirmModal({
   isOpen,
@@ -23,92 +41,74 @@ export default function ConfirmModal({
     const prevFocus = document.activeElement;
     cancelRef.current?.focus();
 
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose?.();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
       if (prevFocus && typeof prevFocus.focus === 'function') prevFocus.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
-  if (!isOpen) return null;
-
-  const confirmStyle =
-    type === 'primary'
-      ? 'bg-velvet-purple hover:bg-velvet-purple-dark text-white'
-      : 'bg-velvet-plum hover:bg-velvet-ink text-white';
+  const tone = TONES[type] || TONES.danger;
 
   return (
-    <div
-      className="fixed inset-0 z-50 overflow-y-auto font-body"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={title ? titleId : undefined}
-      aria-describedby={message ? descId : undefined}
+    <Overlay
+      isOpen={isOpen}
+      onClose={onClose}
+      placement="center"
+      labelledBy={title ? titleId : undefined}
+      describedBy={message ? descId : undefined}
     >
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 bg-velvet-plum/60 transition-opacity duration-fast"
-        onClick={onClose}
-      />
+      <div className="relative z-10 w-full max-w-[400px] bg-white border-3 border-velvet-plum rounded-[28px] shadow-sticker-lg p-6 sm:p-7 text-center space-y-4 font-body motion-safe:animate-fadeIn motion-reduce:animate-none">
+        <span
+          aria-hidden="true"
+          className={cn(
+            'mx-auto w-14 h-14 rounded-full border-3 border-velvet-plum flex items-center justify-center font-display font-semibold text-2xl leading-none',
+            tone.disc
+          )}
+        >
+          {tone.symbol}
+        </span>
 
-      <div className="flex min-h-full items-center justify-center p-4">
-        <div className="relative w-full max-w-[380px] bg-white border-3 border-velvet-plum rounded-[28px] shadow-sticker-lg p-6 sm:p-7 text-center space-y-4">
-          <span
-            aria-hidden="true"
-            className="mx-auto w-14 h-14 rounded-full bg-velvet-golden border-3 border-velvet-plum text-velvet-plum flex items-center justify-center shadow-sticker-sm"
+        {title && (
+          <h3 id={titleId} className="font-display font-semibold text-[22px] text-velvet-plum leading-snug">
+            {title}
+          </h3>
+        )}
+
+        {message && (
+          <p id={descId} className="text-sm text-velvet-muted leading-relaxed whitespace-pre-line">
+            {message}
+          </p>
+        )}
+
+        <div className="flex flex-col sm:flex-row gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => {
+              onConfirm?.();
+              onClose?.();
+            }}
+            className={cn(
+              'flex-1 min-h-[48px] px-5 py-3 rounded-full font-body text-sm font-extrabold uppercase tracking-wider transition-colors',
+              tone.confirmBtn,
+              recipes.stickerInteractive,
+              recipes.focusRing
+            )}
           >
-            <AlertTriangle className="w-6 h-6" strokeWidth={2.25} />
-          </span>
-
-          {title && (
-            <h3 id={titleId} className="font-display font-semibold text-2xl text-velvet-plum">
-              {title}
-            </h3>
-          )}
-
-          {message && (
-            <p id={descId} className="text-sm text-velvet-muted leading-relaxed whitespace-pre-line">
-              {message}
-            </p>
-          )}
-
-          <div className="flex flex-col gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => {
-                onConfirm?.();
-                onClose?.();
-              }}
-              className={cn(
-                'w-full min-h-[48px] px-6 py-3 rounded-full border-3 border-velvet-plum shadow-sticker-sm font-body text-sm font-extrabold uppercase tracking-wider transition-colors',
-                confirmStyle,
-                recipes.stickerInteractive,
-                recipes.focusRing
-              )}
-            >
-              {confirmText}
-            </button>
-            <button
-              ref={cancelRef}
-              type="button"
-              onClick={onClose}
-              className={cn(
-                'w-full min-h-[48px] px-6 py-3 rounded-full bg-white hover:bg-velvet-lavender text-velvet-plum border-3 border-velvet-plum shadow-sticker-sm font-body text-sm font-extrabold uppercase tracking-wider transition-colors',
-                recipes.stickerInteractive,
-                recipes.focusRing
-              )}
-            >
-              {cancelText}
-            </button>
-          </div>
+            {confirmText}
+          </button>
+          <button
+            ref={cancelRef}
+            type="button"
+            onClick={onClose}
+            className={cn(
+              'flex-1 min-h-[48px] px-5 py-3 rounded-full bg-white hover:bg-velvet-lavender text-velvet-plum border-3 border-velvet-plum shadow-sticker-sm font-body text-sm font-extrabold uppercase tracking-wider transition-colors',
+              recipes.stickerInteractive,
+              recipes.focusRing
+            )}
+          >
+            {cancelText}
+          </button>
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }

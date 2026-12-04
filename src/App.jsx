@@ -5,6 +5,7 @@ import { bootstrapSession, forceLogout } from '@/features/authSlice.js';
 import { catAccessories } from '@/content/collections/catAccessories.js';
 
 import StorefrontLayout from '@/components/store/layout/StorefrontLayout.jsx';
+import LoadingSpinner from '@/components/common/LoadingSpinner.jsx';
 
 // Guards
 const ProtectedRoute = lazy(() => import('@/components/auth/ProtectedRoute.jsx'));
@@ -73,12 +74,6 @@ const AdminOrdersTable = lazy(() => import('@/components/admin/AdminOrdersTable.
 const AdminOrderDetails = lazy(() => import('@/components/admin/AdminOrderDetails.jsx'));
 const AdminRefunds = lazy(() => import('@/components/admin/AdminRefunds.jsx'));
 const AdminReturns = lazy(() => import('@/components/admin/AdminReturns.jsx'));
-
-const LoadingSpinner = () => (
-  <div className="flex items-center justify-center min-h-[60vh]" role="status" aria-label="Loading">
-    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-velvet-purple" />
-  </div>
-);
 
 /** old /orders/:id links → /account/orders/:id */
 const OrderRedirect = () => {
