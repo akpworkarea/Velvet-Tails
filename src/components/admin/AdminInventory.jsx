@@ -159,7 +159,7 @@ export default function AdminInventory() {
       header: 'New stock',
       cell: (r) => (
         <input
-          className={cn(inputCls, 'w-24 md:min-h-[36px] py-1 tabular-nums')}
+          className={cn(inputCls, '!w-24 md:!min-h-[36px] !py-1 tabular-nums')}
           type="number"
           min="0"
           step="1"
@@ -234,7 +234,7 @@ export default function AdminInventory() {
         caption="Bulk product and variant stock editor"
         rowClassName={(r) =>
           dirtyKeys.has(r.key)
-            ? 'bg-velvet-lavender border-l-4 border-l-velvet-golden [&>td:first-child]:border-l-4 [&>td:first-child]:border-l-velvet-golden'
+            ? '!bg-velvet-lavender !border-l-4 !border-l-velvet-golden [&>td:first-child]:!border-l-4 [&>td:first-child]:!border-l-velvet-golden'
             : ''
         }
         renderRowAfter={(r) => renderRowError(r.key)}

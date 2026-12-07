@@ -1,21 +1,36 @@
-// Static class names (Tailwind can't see `bg-${color}-100`, so every pill style is spelled out)
-const BASE = 'inline-flex items-center rounded-full font-semibold';
+// Static Plum Console status pill classes and allowed order transitions; exports: { orderStatusCls, paymentStatusCls, statusLabel, NEXT_STATUS, toneCls }.
+const BASE = 'inline-flex items-center rounded-full border font-extrabold uppercase tracking-wide';
+
 const ORDER = {
-  pending: 'bg-amber-100 text-amber-800',
-  confirmed: 'bg-velvet-lavender text-velvet-purple',
-  processing: 'bg-velvet-lavender-deep text-velvet-purple-dark',
-  shipped: 'bg-sky-100 text-sky-800',
-  delivered: 'bg-emerald-100 text-emerald-800',
-  cancelled: 'bg-red-100 text-red-700',
+  pending:
+    "bg-white border-dashed border-velvet-plum text-velvet-plum before:content-['…'] before:mr-1",
+  confirmed:
+    "bg-velvet-lavender text-velvet-purple border-velvet-plum before:content-['•'] before:mr-1",
+  processing:
+    "bg-velvet-lavender-deep text-velvet-purple-dark border-velvet-plum before:content-['•'] before:mr-1",
+  shipped:
+    "bg-velvet-golden text-velvet-plum border-velvet-plum before:content-['→'] before:mr-1",
+  delivered:
+    "bg-velvet-purple text-white border-velvet-purple before:content-['✓'] before:mr-1",
+  cancelled:
+    "bg-white border-dashed border-velvet-plum text-velvet-plum line-through before:content-['✕'] before:mr-1",
 };
+
 const PAYMENT = {
-  pending: 'bg-amber-100 text-amber-800',
-  paid: 'bg-emerald-100 text-emerald-800',
-  failed: 'bg-red-100 text-red-700',
-  refunded: 'bg-orange-100 text-orange-800',
-  verification_failed: 'bg-red-100 text-red-700',
+  pending:
+    "bg-white border-dashed border-velvet-plum text-velvet-plum before:content-['…'] before:mr-1",
+  paid:
+    "bg-velvet-lavender text-velvet-purple border-velvet-plum before:content-['✓'] before:mr-1",
+  failed:
+    "bg-velvet-golden text-velvet-plum border-velvet-plum before:content-['!'] before:mr-1",
+  verification_failed:
+    "bg-velvet-golden text-velvet-plum border-velvet-plum before:content-['!'] before:mr-1",
+  refunded:
+    "bg-velvet-lavender border-dashed border-velvet-plum text-velvet-plum before:content-['↺'] before:mr-1",
 };
-const FALLBACK = 'bg-velvet-lavender/60 text-velvet-muted';
+
+const FALLBACK = 'border bg-velvet-lavender/60 text-velvet-muted border-velvet-line';
+
 export const orderStatusCls = (s) => `${BASE} ${ORDER[s] || FALLBACK}`;
 export const paymentStatusCls = (s) => `${BASE} ${PAYMENT[s] || FALLBACK}`;
 export const statusLabel = (s = '') => s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
@@ -23,10 +38,25 @@ export const statusLabel = (s = '') => s.replace(/_/g, ' ').replace(/^./, (c) =>
 // Allowed admin transitions (guide §9.2). `shipped` is reached through the Ship button, not by hand.
 export const NEXT_STATUS = { confirmed: ['processing', 'cancelled'], shipped: ['delivered'] };
 
-// Generic tone → static classes (for legacy `getStatusColor()` helpers that return a colour name)
+// Generic tone -> static Plum Console classes (for legacy getStatusColor() helpers and tone callers)
 const TONES = {
-  yellow: 'bg-amber-100 text-amber-800', amber: 'bg-amber-100 text-amber-800',
-  blue: 'bg-velvet-lavender text-velvet-purple', indigo: 'bg-velvet-lavender-deep text-velvet-purple-dark', purple: 'bg-velvet-lavender-deep text-velvet-purple-dark',
-  green: 'bg-emerald-100 text-emerald-800', red: 'bg-red-100 text-red-700', orange: 'bg-orange-100 text-orange-800', gray: FALLBACK,
+  yellow:
+    "border bg-velvet-golden text-velvet-plum border-velvet-plum before:content-['!'] before:mr-1",
+  amber:
+    "border bg-velvet-golden text-velvet-plum border-velvet-plum before:content-['!'] before:mr-1",
+  orange:
+    "border bg-velvet-golden text-velvet-plum border-velvet-plum before:content-['!'] before:mr-1",
+  blue:
+    "border bg-velvet-lavender text-velvet-purple border-velvet-plum before:content-['•'] before:mr-1",
+  indigo:
+    "border bg-velvet-lavender-deep text-velvet-purple-dark border-velvet-plum before:content-['•'] before:mr-1",
+  purple:
+    "border bg-velvet-lavender-deep text-velvet-purple-dark border-velvet-plum before:content-['•'] before:mr-1",
+  green:
+    "border bg-velvet-purple text-white border-velvet-purple before:content-['✓'] before:mr-1",
+  red:
+    "border bg-white border-dashed border-velvet-plum text-velvet-plum before:content-['✕'] before:mr-1",
+  gray: FALLBACK,
 };
+
 export const toneCls = (name) => TONES[name] || FALLBACK;

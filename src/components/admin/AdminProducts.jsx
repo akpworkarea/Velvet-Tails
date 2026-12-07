@@ -223,7 +223,7 @@ export default function AdminProducts() {
             aria-hidden="true"
           />
           <input
-            className={`${inputCls} pl-10`}
+            className={`${inputCls} !pl-10`}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search products…"
@@ -247,7 +247,7 @@ export default function AdminProducts() {
 
       <Pager page={data?.page || 1} totalPages={data?.totalPages || 1} onPage={setPage} />
 
-      <Card className="p-4 mt-6 bg-velvet-lavender/50 text-xs text-velvet-muted space-y-2.5">
+      <Card className="p-4 mt-6 !bg-velvet-lavender/50 text-xs text-velvet-muted space-y-2.5">
         <p>
           <strong className="text-velvet-ink">Inactive products</strong> are hidden from this list (the API only exposes active products). To edit one, paste its product ID:
         </p>
