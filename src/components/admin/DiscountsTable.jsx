@@ -1,256 +1,276 @@
-import { useState, useEffect } from 'react';
-import { toneCls } from './ui/orderStyles.js';
-import { formatDate, formatPrice } from '@/utils/formatters.js';
+// Admin discount codes list with Plum Console DataTable, mobile cards, DiscountStatusPill, and two-step delete; props: none.
+import { useState, useEffect, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Plus, Tag } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { formatDate, formatPrice } from '@/utils/formatters.js';
 import { fetchDiscounts, deleteDiscount, clearError } from '@/features/discountsSlice.js';
+import {
+  PageHeader,
+  Btn,
+  Alert,
+  DataTable,
+  EmptyState,
+  TableSkeleton,
+} from './ui/kit';
+import DiscountStatusPill from './rules/DiscountStatusPill';
+import { cn } from '@/utils/cn';
 
+const getStatus = (discount) => {
+  if (!discount.active) return { text: 'Inactive', color: 'gray' };
+
+  const now = new Date();
+  if (discount.startsAt && now < new Date(discount.startsAt)) {
+    return { text: 'Scheduled', color: 'blue' };
+  }
+  if (discount.endsAt && now > new Date(discount.endsAt)) {
+    return { text: 'Expired', color: 'red' };
+  }
+  if (discount.usageLimit && discount.usedCount >= discount.usageLimit) {
+    return { text: 'Limit Reached', color: 'orange' };
+  }
+  return { text: 'Active', color: 'green' };
+};
+
+const formatDiscountValue = (discount) => {
+  if (discount.type === 'percentage') {
+    return `${discount.value}%`;
+  }
+  return formatPrice(discount.value);
+};
 
 export default function DiscountsTable() {
-    const dispatch = useDispatch();
-    const navigate = useNavigate();
-    const { discounts, isLoading, error } = useSelector((state) => state.discounts);
-    const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const { discounts, isLoading, error } = useSelector((state) => state.discounts);
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const timerRef = useRef(null);
 
-    useEffect(() => {
-        dispatch(fetchDiscounts());
-    }, [dispatch]);
-
-    const handleDelete = async (id) => {
-        if (deleteConfirm === id) {
-            await dispatch(deleteDiscount(id));
-            setDeleteConfirm(null);
-        } else {
-            setDeleteConfirm(id);
-            setTimeout(() => setDeleteConfirm(null), 3000);
-        }
+  useEffect(() => {
+    dispatch(fetchDiscounts());
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
     };
+  }, [dispatch]);
 
-    const formatDiscountValue = (discount) => {
-        if (discount.type === 'percentage') {
-            return `${discount.value}%`;
-        }
-        return formatPrice(discount.value);
-    };
-
-    const getStatus = (discount) => {
-        if (!discount.active) return { text: 'Inactive', color: 'gray' };
-
-        const now = new Date();
-        if (discount.startsAt && now < new Date(discount.startsAt)) {
-            return { text: 'Scheduled', color: 'blue' };
-        }
-        if (discount.endsAt && now > new Date(discount.endsAt)) {
-            return { text: 'Expired', color: 'red' };
-        }
-        if (discount.usageLimit && discount.usedCount >= discount.usageLimit) {
-            return { text: 'Limit Reached', color: 'orange' };
-        }
-        return { text: 'Active', color: 'green' };
-    };
-
-    if (isLoading) {
-        return (
-            <div className="flex justify-center items-center h-64">
-                <div className="text-velvet-muted">Loading discounts...</div>
-            </div>
-        );
+  const handleDelete = async (id) => {
+    if (deleteConfirm === id) {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      await dispatch(deleteDiscount(id));
+      setDeleteConfirm(null);
+    } else {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      setDeleteConfirm(id);
+      timerRef.current = setTimeout(() => setDeleteConfirm(null), 3000);
     }
+  };
+
+  const renderValidPeriod = (discount, emptyText = 'No limit') => {
+    if (!discount.startsAt && !discount.endsAt) {
+      return <span>{emptyText}</span>;
+    }
+    return (
+      <div className="space-y-0.5 tabular-nums">
+        {discount.startsAt && <div>From: {formatDate(discount.startsAt)}</div>}
+        {discount.endsAt && <div>To: {formatDate(discount.endsAt)}</div>}
+      </div>
+    );
+  };
+
+  const columns = [
+    {
+      key: 'code',
+      header: 'Code',
+      cell: (discount) => (
+        <div className="min-w-[140px]">
+          <div className="font-mono font-extrabold text-[13px] tracking-[0.04em] text-velvet-plum">
+            {discount.code}
+          </div>
+          {discount.description && (
+            <div className="text-xs text-velvet-muted mt-0.5 max-w-[260px] truncate">
+              {discount.description}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'type',
+      header: 'Type',
+      cell: (discount) => (
+        <span className="capitalize text-velvet-ink">{discount.type}</span>
+      ),
+    },
+    {
+      key: 'value',
+      header: 'Value',
+      cell: (discount) => (
+        <span className="font-extrabold text-velvet-plum tabular-nums whitespace-nowrap">
+          {formatDiscountValue(discount)}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (discount) => <DiscountStatusPill status={getStatus(discount)} />,
+    },
+    {
+      key: 'usage',
+      header: 'Usage',
+      cell: (discount) => (
+        <span className="tabular-nums text-velvet-ink whitespace-nowrap">
+          {discount.usedCount} / {discount.usageLimit ? discount.usageLimit : '∞'}
+        </span>
+      ),
+    },
+    {
+      key: 'validPeriod',
+      header: 'Valid Period',
+      hideBelow: 'lg',
+      cell: (discount) => (
+        <div className="text-xs text-velvet-muted whitespace-nowrap">
+          {renderValidPeriod(discount)}
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      cell: (discount) => {
+        const armed = deleteConfirm === discount._id;
+        return (
+          <div className="flex justify-end items-center gap-3 whitespace-nowrap">
+            <Link
+              to={`/admin/discounts/${discount._id}/edit`}
+              className="text-velvet-purple font-bold underline underline-offset-4 hover:text-velvet-plum rounded px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-velvet-purple/20"
+            >
+              Edit
+            </Link>
+            <button
+              type="button"
+              onClick={() => handleDelete(discount._id)}
+              className={cn(
+                'rounded transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-velvet-purple/20',
+                armed
+                  ? 'px-2.5 py-1 rounded-console bg-velvet-plum hover:bg-velvet-plum-soft text-white text-xs font-extrabold'
+                  : 'text-velvet-plum font-bold underline underline-offset-4 hover:text-velvet-purple px-1'
+              )}
+            >
+              {armed ? 'Click again to confirm' : 'Delete'}
+            </button>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const renderCard = (discount) => {
+    const status = getStatus(discount);
+    const armed = deleteConfirm === discount._id;
 
     return (
-        <div className="p-6">
-            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
-                <h1 className="font-display text-2xl font-bold text-velvet-ink">Discount Codes</h1>
-                <button
-                    onClick={() => navigate('/admin/discounts/new')}
-                    className="px-4 py-2 bg-velvet-purple text-white rounded-md hover:bg-velvet-purple-dark focus:outline-none focus:ring-2 focus:ring-velvet-purple focus:ring-offset-2"
-                >
-                    Create Discount
-                </button>
+      <div className="space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="font-mono font-extrabold text-sm tracking-[0.04em] text-velvet-plum truncate">
+              {discount.code}
             </div>
-
-            {error && (
-                <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-md flex justify-between items-center">
-                    <span className="text-red-800">{error}</span>
-                    <button
-                        onClick={() => dispatch(clearError())}
-                        className="text-red-600 hover:text-red-800"
-                    >
-                        ✕
-                    </button>
-                </div>
+            {discount.description && (
+              <div className="text-xs text-velvet-muted mt-0.5 line-clamp-2">
+                {discount.description}
+              </div>
             )}
+            <DiscountStatusPill status={status} className="mt-2" />
+          </div>
 
-            {discounts.length === 0 ? (
-                <div className="text-center py-12 bg-velvet-lavender/40 rounded-lg">
-                    <p className="text-velvet-muted mb-4">No discount codes yet</p>
-                    <button
-                        onClick={() => navigate('/admin/discounts/new')}
-                        className="text-velvet-purple hover:text-velvet-purple-dark font-medium"
-                    >
-                        Create your first discount
-                    </button>
-                </div>
-            ) : (
-                <>
-                    {/* Desktop Table - Hidden on mobile */}
-                    <div className="hidden md:block bg-white border border-velvet-line shadow-card rounded-2xl overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="min-w-full divide-y divide-velvet-line">
-                                <thead className="bg-velvet-lavender/40">
-                                    <tr>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-velvet-muted uppercase tracking-wider">
-                                            Code
-                                        </th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-velvet-muted uppercase tracking-wider">
-                                            Type
-                                        </th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-velvet-muted uppercase tracking-wider">
-                                            Value
-                                        </th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-velvet-muted uppercase tracking-wider">
-                                            Status
-                                        </th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-velvet-muted uppercase tracking-wider">
-                                            Usage
-                                        </th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-velvet-muted uppercase tracking-wider">
-                                            Valid Period
-                                        </th>
-                                        <th className="px-6 py-3 text-right text-xs font-medium text-velvet-muted uppercase tracking-wider">
-                                            Actions
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className="bg-white divide-y divide-velvet-line">
-                                    {discounts.map((discount) => {
-                                        const status = getStatus(discount);
-                                        return (
-                                            <tr key={discount._id} className="hover:bg-velvet-lavender/40">
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="text-sm font-medium text-velvet-ink">{discount.code}</div>
-                                                    {discount.description && (
-                                                        <div className="text-sm text-velvet-muted">{discount.description}</div>
-                                                    )}
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <span className="text-sm text-velvet-ink capitalize">{discount.type}</span>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <span className="text-sm font-medium text-velvet-ink">
-                                                        {formatDiscountValue(discount)}
-                                                    </span>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <span
-                                                        className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${toneCls(status.color)}`}
-                                                    >
-                                                        {status.text}
-                                                    </span>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-velvet-ink">
-                                                    {discount.usedCount} {discount.usageLimit ? `/ ${discount.usageLimit}` : ''}
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-velvet-muted">
-                                                    {discount.startsAt && <div>From: {formatDate(discount.startsAt)}</div>}
-                                                    {discount.endsAt && <div>To: {formatDate(discount.endsAt)}</div>}
-                                                    {!discount.startsAt && !discount.endsAt && <span>No limit</span>}
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                                    <button
-                                                        onClick={() => navigate(`/admin/discounts/${discount._id}/edit`)}
-                                                        className="text-velvet-purple hover:text-velvet-purple-dark mr-4"
-                                                    >
-                                                        Edit
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleDelete(discount._id)}
-                                                        className={`${deleteConfirm === discount._id
-                                                            ? 'text-red-600 hover:text-red-900 font-bold'
-                                                            : 'text-red-600 hover:text-red-900'
-                                                            }`}
-                                                    >
-                                                        {deleteConfirm === discount._id ? 'Confirm?' : 'Delete'}
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    {/* Mobile Card Layout - Shown only on mobile */}
-                    <div className="md:hidden space-y-4">
-                        {discounts.map((discount) => {
-                            const status = getStatus(discount);
-                            return (
-                                <div key={discount._id} className="bg-white border border-velvet-line shadow-card rounded-2xl p-4">
-                                    {/* Header: Code & Status */}
-                                    <div className="flex justify-between items-start mb-3">
-                                        <div>
-                                            <div className="text-sm font-bold text-velvet-ink">{discount.code}</div>
-                                            {discount.description && (
-                                                <div className="text-xs text-velvet-muted">{discount.description}</div>
-                                            )}
-                                        </div>
-                                        <span
-                                            className={`px-2 py-1 text-xs font-semibold rounded-full ${toneCls(status.color)}`}
-                                        >
-                                            {status.text}
-                                        </span>
-                                    </div>
-
-                                    {/* Discount Details */}
-                                    <div className="grid grid-cols-2 gap-2 text-sm mb-3">
-                                        <div>
-                                            <span className="text-velvet-muted">Type: </span>
-                                            <span className="font-medium capitalize">{discount.type}</span>
-                                        </div>
-                                        <div>
-                                            <span className="text-velvet-muted">Value: </span>
-                                            <span className="font-medium">{formatDiscountValue(discount)}</span>
-                                        </div>
-                                        <div>
-                                            <span className="text-velvet-muted">Usage: </span>
-                                            <span className="font-medium">
-                                                {discount.usedCount} {discount.usageLimit ? `/ ${discount.usageLimit}` : ''}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    {/* Valid Period */}
-                                    <div className="text-xs text-velvet-muted mb-3">
-                                        {discount.startsAt && <div>From: {formatDate(discount.startsAt)}</div>}
-                                        {discount.endsAt && <div>To: {formatDate(discount.endsAt)}</div>}
-                                        {!discount.startsAt && !discount.endsAt && <span>No time limit</span>}
-                                    </div>
-
-                                    {/* Action Buttons */}
-                                    <div className="flex gap-2">
-                                        <button
-                                            onClick={() => navigate(`/admin/discounts/${discount._id}/edit`)}
-                                            className="flex-1 py-2 px-3 bg-velvet-purple hover:bg-velvet-purple-dark text-white text-sm font-medium rounded-lg transition-colors"
-                                        >
-                                            Edit
-                                        </button>
-                                        <button
-                                            onClick={() => handleDelete(discount._id)}
-                                            className={`flex-1 py-2 px-3 text-sm font-medium rounded-lg transition-colors ${deleteConfirm === discount._id
-                                                ? 'bg-red-600 text-white hover:bg-red-700'
-                                                : 'bg-red-100 text-red-700 hover:bg-red-200'
-                                                }`}
-                                        >
-                                            {deleteConfirm === discount._id ? 'Confirm Delete?' : 'Delete'}
-                                        </button>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </>
-            )}
+          <div className="font-display font-semibold text-xl leading-tight text-velvet-plum tabular-nums whitespace-nowrap shrink-0">
+            {formatDiscountValue(discount)}
+          </div>
         </div>
+
+        <div className="space-y-1 text-xs text-velvet-muted pt-2.5 border-t border-velvet-line">
+          <div>
+            <span>Type: </span>
+            <span className="font-semibold text-velvet-ink capitalize">{discount.type}</span>
+          </div>
+          <div>
+            <span>Usage: </span>
+            <span className="font-semibold text-velvet-ink tabular-nums">
+              {discount.usedCount} / {discount.usageLimit ? discount.usageLimit : '∞'}
+            </span>
+          </div>
+          <div className="flex gap-1">
+            <span className="shrink-0">Valid:</span>
+            <div className="font-semibold text-velvet-ink">
+              {renderValidPeriod(discount, 'No time limit')}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-velvet-line">
+          <Btn
+            variant="outline"
+            size="sm"
+            onClick={() => navigate(`/admin/discounts/${discount._id}/edit`)}
+            className="w-full"
+          >
+            Edit
+          </Btn>
+          <Btn
+            variant={armed ? 'danger' : 'dangerOutline'}
+            size="sm"
+            onClick={() => handleDelete(discount._id)}
+            className={cn('w-full', armed && 'whitespace-normal text-center leading-tight py-1.5')}
+          >
+            {armed ? 'Click again to confirm' : 'Delete'}
+          </Btn>
+        </div>
+      </div>
     );
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Discount Codes"
+        actions={
+          <Btn onClick={() => navigate('/admin/discounts/new')}>
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            Create Discount
+          </Btn>
+        }
+      />
+
+      {error && (
+        <Alert tone="error" onClose={() => dispatch(clearError())} className="mb-4">
+          {error}
+        </Alert>
+      )}
+
+      {isLoading ? (
+        <TableSkeleton rows={5} cols={7} />
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={discounts}
+          rowKey="_id"
+          caption="Store discount codes"
+          renderCard={renderCard}
+          empty={
+            <EmptyState
+              icon={Tag}
+              title="No discount codes yet"
+              action={
+                <Btn variant="outline" onClick={() => navigate('/admin/discounts/new')}>
+                  Create your first discount
+                </Btn>
+              }
+            />
+          }
+        />
+      )}
+    </>
+  );
 }

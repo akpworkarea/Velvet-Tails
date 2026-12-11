@@ -42,7 +42,7 @@ export default function HomePage() {
       <HeroTag
         eyebrow={hero?.eyebrow || h.eyebrow}
         title={hero ? hero.title : h.title}
-        titleAccent={!hero ? h.titleAccent : undefined}
+        titleAccent={hero ? hero.titleAccent : h.titleAccent}
         subtitle={hero?.subtitle}
         body={hero ? hero.body : h.subtitle}
         primaryCta={{ label: hero?.ctaLabel || h.primaryCta, to: hero?.ctaUrl || '/shop' }}

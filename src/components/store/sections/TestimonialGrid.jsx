@@ -15,14 +15,14 @@ export default function TestimonialGrid({ eyebrow, title, accent, subtitle, item
       {subtitle && <p className="text-center text-sm text-velvet-muted mb-8">{subtitle}</p>}
 
       <ul className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-6 mt-6">
-        {items.map((t) => {
+        {items.map((t, idx) => {
           const quoteText = t.text || t.body || '';
           const petLine = t.pet || [t.petName, t.petBreed].filter(Boolean).join(' · ');
           const rating = t.rating || 5;
           const isVerified = t.verified !== false;
 
           return (
-            <li key={`${t.name}-${quoteText.slice(0, 12)}`} className="h-full">
+            <li key={t.id || t._id || `${t.name}-${idx}`} className="h-full">
               <StickerCard
                 fill="white"
                 shadow="sm"

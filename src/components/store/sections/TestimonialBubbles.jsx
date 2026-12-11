@@ -43,9 +43,9 @@ export default function TestimonialBubbles({
           recipes.focusRing
         )}
       >
-        {items.map((t) => (
+        {items.map((t, idx) => (
           <li
-            key={`${t.name}-${t.body?.slice(0, 12)}`}
+            key={t.id || t._id || `${t.name}-${idx}`}
             className="w-[84%] shrink-0 snap-start md:w-auto flex flex-col justify-between gap-5"
           >
             <Bubble tail="left" bodyClassName="p-6 space-y-3">
