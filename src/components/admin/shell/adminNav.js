@@ -15,6 +15,7 @@ import {
   Mail,
   Bell,
   ShoppingBag,
+  FileUp,
 } from 'lucide-react';
 
 export const ADMIN_NAV_GROUPS = [
@@ -34,7 +35,8 @@ export const ADMIN_NAV_GROUPS = [
   {
     title: 'Catalog',
     items: [
-      { to: '/admin/products', label: 'Products', Icon: ShoppingBag },
+      { to: '/admin/products', label: 'Products', Icon: ShoppingBag, except: '/admin/products/bulk-import' },
+      { to: '/admin/products/bulk-import', label: 'Bulk import', Icon: FileUp },
       { to: '/admin/inventory', label: 'Inventory', Icon: Boxes },
       { to: '/admin/catalog', label: 'Animals & categories', Icon: FolderTree },
       { to: '/admin/collections', label: 'Collections', Icon: Layers },

@@ -16,6 +16,7 @@ export default function NavGroup({ title, items = [], counts = {}, onItemClick }
               label={item.label}
               Icon={item.Icon}
               end={item.end}
+              except={item.except}
               badgeCount={item.badge ? counts[item.badge] : 0}
               onClick={onItemClick}
             />

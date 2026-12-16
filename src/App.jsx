@@ -67,6 +67,8 @@ const AdminSettings = lazy(() => import('@/components/admin/AdminSettings.jsx'))
 const AdminReviews = lazy(() => import('@/components/admin/AdminReviews.jsx'));
 const AdminContact = lazy(() => import('@/components/admin/AdminContact.jsx'));
 const AdminWaitlist = lazy(() => import('@/components/admin/AdminWaitlist.jsx'));
+const BulkImportPage = lazy(() => import('@/components/admin/bulk-import/BulkImportPage.jsx'));
+const BulkImportJobPage = lazy(() => import('@/components/admin/bulk-import/BulkImportJobPage.jsx'));
 const DiscountsTable = lazy(() => import('@/components/admin/DiscountsTable.jsx'));
 const DiscountForm = lazy(() => import('@/components/admin/DiscountForm.jsx'));
 const TaxConfig = lazy(() => import('@/components/admin/TaxConfig.jsx'));
@@ -177,6 +179,8 @@ function App() {
             <Route path="discounts/new" element={<DiscountForm />} />
             <Route path="discounts/:id/edit" element={<DiscountForm />} />
             <Route path="products" element={<AdminProducts />} />
+            <Route path="products/bulk-import" element={<BulkImportPage />} />
+            <Route path="products/bulk-import/:jobId" element={<BulkImportJobPage />} />
             <Route path="products/new" element={<AdminProductForm />} />
             <Route path="products/:id/edit" element={<AdminProductForm />} />
             <Route path="inventory" element={<AdminInventory />} />

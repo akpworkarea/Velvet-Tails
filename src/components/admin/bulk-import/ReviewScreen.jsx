@@ -1,0 +1,384 @@
+// Screen 2: summary, filters, rows with nested options, approvals, on-screen fixes, import and discard (guide §7.2–7.4, 7.8).
+import React, { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ChevronDown, ChevronRight, Download } from 'lucide-react';
+import { errMsg, blobErrMsg } from '@/services/api';
+import { commitImport, discardImport, downloadCorrected, downloadReport, getCatalog, getSchema } from '@/services/importApi';
+import useFetch from '@/hooks/useFetch';
+import { PageHeader, Card, Btn, Alert, Pager, DataTable, ConfirmDialog, Toggle } from '../ui/kit';
+import Tabs from '../ui/Tabs';
+import { inputCls } from '../ui/helpers';
+import { toast } from '@/utils/toast';
+import { MODES, SHEET_LABELS, approvalIds, formatWhen, getWillRun, groupItems, isRunnable } from '@/utils/bulkImport';
+import { cn } from '@/utils/cn';
+import { Stepper, Chip, Tile, RowRef } from './parts';
+import ItemDetail from './ItemDetail';
+import HistoryPanel from './HistoryPanel';
+import useDraft from './useDraft';
+
+const PER_PAGE = 50;
+const STATUSES = [
+  ['', 'All', 'rows'],
+  ['error', 'Errors', 'error'],
+  ['confirm', 'Needs confirmation', 'confirm'],
+  ['warning', 'Warnings', 'warning'],
+  ['ready', 'Ready', 'ready'],
+  ['exists', 'Already exist', 'exists'],
+];
+const ACTIONS = { create: 'Create', update: 'Update', exists: 'No change', skip: 'Skip' };
+
+export default function ReviewScreen({ job, onJob, reload }) {
+  const navigate = useNavigate();
+  const [sheet, setSheet] = useState('all');
+  const [status, setStatus] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState(() => new Set());
+  const [approved, setApproved] = useState(() => new Set());
+  const [excluded, setExcluded] = useState(() => new Set());
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState(null); // { text, status }
+  const [dialog, setDialog] = useState(''); // 'import' | 'discard'
+  const [removing, setRemoving] = useState(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [now] = useState(() => Date.now());
+
+  const ed = useDraft(job, { reload, expire: (text) => setFailure({ text, status: 410 }) });
+  const { draft } = ed;
+  const items = useMemo(() => draft.items, [draft.items]);
+  const { groups, orphans } = useMemo(() => groupItems(items), [items]);
+  const willRun = getWillRun(items, approved, excluded);
+
+  const fileIssues = job.fileIssues || [];
+  const blocking = fileIssues.filter((i) => i.level === 'error');
+  const expired = (job.hasZip && !job.imagesAvailable) || failure?.status === 410;
+  const hoursLeft = job.filesExpireAt ? (new Date(job.filesExpireAt) - now) / 36e5 : null;
+  const canEdit = !!job.canEdit && !expired;
+  const canImport = draft.canImport && !expired;
+  const total = draft.summary?.total || {};
+
+  const schema = useFetch(() => getSchema(), 'import-schema', { enabled: !!job.canEdit });
+  const catalog = useFetch(() => getCatalog(), `import-catalog:${job.id}`, { enabled: !!job.canEdit });
+
+  const matches = (i) =>
+    (sheet === 'all' || i.sheet === sheet) &&
+    (!status || i.status === status) &&
+    (!search || `${i.label} ${i.row}`.toLowerCase().includes(search.toLowerCase()));
+
+  const all = [...groups, ...(orphans.length ? [{ id: 'orphans', item: null, variants: orphans }] : [])];
+  const visible = all.filter((g) => (g.item && matches(g.item)) || g.variants.some(matches));
+  const totalPages = Math.max(1, Math.ceil(visible.length / PER_PAGE));
+  const current = Math.min(page, totalPages);
+  const rows = visible.slice((current - 1) * PER_PAGE, current * PER_PAGE);
+
+  const filterBy = (setter) => (value) => {
+    setter(value);
+    setPage(1);
+  };
+  const toggle = (setter, ids, on) =>
+    setter((prev) => {
+      const next = new Set(prev);
+      ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+      return next;
+    });
+
+  const approveWhere = (test) =>
+    toggle(
+      setApproved,
+      groups.filter((g) => g.item.status !== 'error' && [g.item, ...g.variants].some((i) => i.needsApproval && test(i))).flatMap(approvalIds),
+      true
+    );
+
+  const goTo = (sheetKey, row) => {
+    const id = `${sheetKey}:${row}`;
+    const index = groups.filter((g) => g.item.sheet === sheetKey).findIndex((g) => g.id === id);
+    setSheet(sheetKey);
+    setStatus('');
+    setSearch('');
+    if (index >= 0) setPage(Math.floor(index / PER_PAGE) + 1);
+    toggle(setOpen, [id], true);
+    setTimeout(() => document.getElementById(`item-${id}`)?.scrollIntoView({ block: 'center' }), 60);
+  };
+
+  const creates = willRun.filter((i) => i.action === 'create').length;
+  const updates = willRun.length - creates;
+  const leftOut = (total.error || 0) + items.filter(isRunnable).length - willRun.length;
+
+  const doImport = async () => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      onJob(await commitImport(job.id, { approve: [...approved], exclude: [...excluded] }));
+    } catch (e) {
+      const code = e.response?.status;
+      setFailure({ text: errMsg(e), status: code });
+      setBusy(false);
+      // already started elsewhere, or the file is now blocked: show the latest state
+      if (code === 409 || code === 400) reload();
+      window.scrollTo(0, 0);
+    }
+  };
+
+  const discard = async () => {
+    try {
+      await discardImport(job.id);
+      toast.success('Draft discarded');
+      navigate('/admin/products/bulk-import');
+    } catch (e) {
+      toast.error(errMsg(e));
+      reload();
+    }
+  };
+
+  const download = (fn) => async () => {
+    try {
+      await fn();
+    } catch (e) {
+      toast.error(await blobErrMsg(e));
+    }
+  };
+
+  const approveBox = (g) => {
+    const ids = approvalIds(g);
+    if (!ids.length || g.item.status === 'error') return <span aria-hidden="true">–</span>;
+    return (
+      <input
+        type="checkbox"
+        className="w-5 h-5 accent-velvet-purple"
+        aria-label={`Approve ${g.item.label}`}
+        checked={ids.every((id) => approved.has(id))}
+        disabled={excluded.has(g.item.id)}
+        onChange={(e) => toggle(setApproved, ids, e.target.checked)}
+      />
+    );
+  };
+
+  const leaveOut = (i) => (
+    <button
+      type="button"
+      className="text-xs font-bold text-velvet-purple underline whitespace-nowrap"
+      onClick={() => toggle(setExcluded, [i.id], !excluded.has(i.id))}
+    >
+      {excluded.has(i.id) ? 'Put back' : 'Leave out'}
+    </button>
+  );
+
+  const summaryText = (g) => {
+    const i = g.item;
+    const bits = [];
+    if (i.issues?.length) bits.push(i.issues[0].message);
+    if (i.issues?.length > 1) bits.push(`+${i.issues.length - 1} more`);
+    if (i.changes?.length) bits.push(`${i.changes.length} change${i.changes.length > 1 ? 's' : ''}`);
+    if (g.variants.length) {
+      const bad = g.variants.filter((v) => v.status === 'error').length;
+      bits.push(`${g.variants.length} option${g.variants.length > 1 ? 's' : ''}${bad ? ` (${bad} with errors)` : ''}`);
+    }
+    return bits.join(' · ');
+  };
+
+  const ctx = {
+    canEdit,
+    updateStock: draft.updateStock,
+    schema: schema.data,
+    catalog: catalog.data,
+    items,
+    onGoto: goTo,
+    onRemove: setRemoving,
+  };
+
+  const expandedRow = (g) => {
+    // open automatically when the filter matched only an option inside the group
+    const auto = (status || search || sheet === 'variants') && g.variants.some(matches) && !(g.item && matches(g.item));
+    if (g.item && !open.has(g.id) && !auto) return null;
+    return (
+      <div className="space-y-3 border-l-4 border-velvet-lavender-deep pl-3">
+        {g.item && <ItemDetail item={g.item} ctx={ctx} ed={ed} />}
+        {g.variants.map((v) => (
+          <div key={v.id} className={cn('rounded-console border border-velvet-line p-3 space-y-2', excluded.has(v.id) && 'opacity-50', ed.flash.has(v.id) && 'bg-velvet-golden/30')}>
+            <div className="flex flex-wrap items-center gap-2">
+              <RowRef item={v} />
+              <span className="font-bold">{v.label}</span>
+              <Chip value={v.status} />
+              {g.item && !['error', 'exists', 'skipped'].includes(v.status) && leaveOut(v)}
+            </div>
+            <ItemDetail item={v} ctx={ctx} ed={ed} />
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const columns = [
+    { key: 'approve', header: 'Approve', cell: (g) => (g.item ? approveBox(g) : null) },
+    { key: 'row', header: 'Tab / row', cell: (g) => (g.item ? <RowRef item={g.item} /> : null) },
+    {
+      key: 'item',
+      header: 'Item',
+      cell: (g) =>
+        g.item ? (
+          <button
+            type="button"
+            id={`item-${g.id}`}
+            aria-expanded={open.has(g.id)}
+            onClick={() => toggle(setOpen, [g.id], !open.has(g.id))}
+            className="flex items-center gap-1.5 text-left font-bold text-velvet-ink min-w-[180px]"
+          >
+            {open.has(g.id) ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
+            {g.item.label}
+            {g.item.addedOnScreen && <span className="rounded-full border border-velvet-purple px-2 text-[11px] text-velvet-purple">Added here</span>}
+            {ed.rowPending(g.id) && <span aria-label="Saving" className="w-3.5 h-3.5 rounded-full border-2 border-velvet-purple border-t-transparent motion-safe:animate-spin" />}
+          </button>
+        ) : (
+          <strong>Options without a product</strong>
+        ),
+    },
+    { key: 'action', header: 'Action', cell: (g) => (g.item ? ACTIONS[g.item.action] || g.item.action : null) },
+    { key: 'status', header: 'Status', cell: (g) => (g.item ? <Chip value={g.item.status} /> : null) },
+    { key: 'details', header: 'Details', cell: (g) => <span className="block min-w-[220px] text-velvet-muted">{g.item ? summaryText(g) : `${g.variants.length} rows`}</span> },
+    { key: 'leave', header: '', cell: (g) => (g.item && isRunnable(g.item) ? leaveOut(g.item) : null) },
+  ];
+
+  const tabs = [
+    { value: 'all', label: 'All', count: total.rows || 0 },
+    ...Object.entries(SHEET_LABELS).map(([value, label]) => ({ value, label, count: draft.summary?.bySheet?.[value]?.rows || 0 })),
+  ];
+  const settingsBusy = ed.isPending('settings');
+
+  return (
+    <>
+      <PageHeader title="Review your file" actions={<Btn variant="dangerOutline" onClick={() => setDialog('discard')}>Discard</Btn>}>
+        {(job.fileNames || []).join(' + ')} · Mode {draft.mode}
+      </PageHeader>
+      <Stepper step={1} />
+
+      <div className="space-y-3 mb-4">
+        {failure && failure.status !== 410 && (
+          <Alert>
+            {failure.text}
+            {failure.status === 409 && (
+              <button type="button" className="ml-2 underline font-extrabold" onClick={() => setDialog('import')}>Try again</button>
+            )}
+          </Alert>
+        )}
+        {blocking.length > 0 && <Alert>{`This file cannot be imported:\n${blocking.map((i) => `• ${i.message}`).join('\n')}`}</Alert>}
+        {fileIssues.filter((i) => i.level !== 'error').map((i, n) => <Alert key={n} tone="warning">{i.message}</Alert>)}
+        {expired && <Alert>{failure?.status === 410 ? failure.text : 'The photos expired. Upload again.'}</Alert>}
+        {!expired && job.hasZip && hoursLeft !== null && hoursLeft < 2 && (
+          <Alert tone="warning">The photos are kept only until {formatWhen(job.filesExpireAt)}. Import soon.</Alert>
+        )}
+        {(expired || !draft.canImport) && (
+          <Link to="/admin/products/bulk-import" className="inline-block font-bold text-velvet-purple underline">
+            {expired ? 'Upload again' : 'Upload a corrected file'}
+          </Link>
+        )}
+      </div>
+
+      {canEdit && (
+        <Card className="p-3 mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <label className="flex items-center gap-2 text-xs font-extrabold">
+            Mode
+            <select
+              className={cn(inputCls, '!w-auto')}
+              value={draft.mode}
+              disabled={settingsBusy}
+              onChange={(e) => ed.settings({ mode: e.target.value })}
+            >
+              {MODES.map((m) => <option key={m.value} value={m.value}>{`${m.value} · ${m.title}`}</option>)}
+            </select>
+          </label>
+          {draft.mode !== 'A' && (
+            <Toggle checked={draft.updateStock} disabled={settingsBusy} onChange={(v) => ed.settings({ updateStock: v })} label="Also update stock" />
+          )}
+          <span className="text-xs font-bold text-velvet-muted tabular-nums" role="status">
+            {draft.editCount} fix{draft.editCount === 1 ? '' : 'es'} made
+          </span>
+          <Btn variant="ghost" size="sm" disabled={!ed.canUndo || ed.busy} onClick={ed.undoLast}>Undo last fix</Btn>
+          <Btn variant="ghost" size="sm" aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>What I changed</Btn>
+          <Btn variant="outline" size="sm" onClick={download(() => downloadCorrected(job.id, job.format))}>
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            Download corrected file
+          </Btn>
+          {draft.mode === 'C' && (
+            <p className="basis-full text-xs text-velvet-muted">
+              Mode C is not automatic here: you still press Import, and rows that need a decision are skipped.
+            </p>
+          )}
+        </Card>
+      )}
+      {canEdit && showHistory && <HistoryPanel jobId={job.id} version={draft.version} />}
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {STATUSES.map(([value, label, key]) => (
+          <Tile key={key} label={label} value={total[key]} active={status === value} onClick={() => filterBy(setStatus)(value)} />
+        ))}
+      </div>
+      <p className="text-[13px] text-velvet-muted my-3">
+        Will create {total.toCreate || 0} · Will update {total.toUpdate || 0}
+        {job.hasZip && job.imagesAvailable && ` · Photos kept until ${formatWhen(job.filesExpireAt)}`}
+      </p>
+
+      <Tabs items={tabs} value={sheet} onChange={filterBy(setSheet)} />
+
+      <div className="flex flex-col md:flex-row md:items-center gap-2 mb-3">
+        <input className={cn(inputCls, 'md:max-w-xs')} placeholder="Search item or row number" aria-label="Search rows" value={search} onChange={(e) => filterBy(setSearch)(e.target.value)} />
+        <Btn variant="outline" size="sm" onClick={() => approveWhere((i) => i.action === 'update')}>Approve all updates</Btn>
+        <Btn variant="outline" size="sm" onClick={() => approveWhere((i) => i.issues?.some((x) => x.level === 'confirm'))}>Approve all confirmations</Btn>
+        {approved.size > 0 && <Btn variant="ghost" size="sm" onClick={() => setApproved(new Set())}>Clear approvals</Btn>}
+      </div>
+
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey="id"
+        caption="Rows found in your file"
+        renderRowAfter={expandedRow}
+        rowClassName={(g) =>
+          cn(
+            g.item?.status === 'error' && 'bg-red-50',
+            excluded.has(g.id) && 'opacity-50',
+            (ed.flash.has(g.id) || g.variants.some((v) => ed.flash.has(v.id))) && '!bg-velvet-golden/30'
+          )
+        }
+        empty={<Card className="p-6 text-center text-[13px] text-velvet-muted">No rows match these filters.</Card>}
+      />
+      <Pager page={current} totalPages={totalPages} onPage={setPage} />
+      <p className="text-xs text-velvet-muted mt-2">Anything that needs approval and is left unticked is not imported.</p>
+
+      <div className="flex flex-col sm:flex-row justify-between gap-3 mt-5">
+        <Btn variant="outline" onClick={download(() => downloadReport(job.id))}>
+          <Download className="w-4 h-4" aria-hidden="true" />
+          Download report
+        </Btn>
+        <Btn busy={busy} disabled={!canImport || willRun.length === 0 || ed.busy} onClick={() => setDialog('import')}>
+          Import {willRun.length} item{willRun.length === 1 ? '' : 's'}
+        </Btn>
+      </div>
+
+      <ConfirmDialog
+        isOpen={dialog === 'import'}
+        onClose={() => setDialog('')}
+        onConfirm={doImport}
+        type="primary"
+        title="Start the import?"
+        message={`Create ${creates}, update ${updates}. ${leftOut} row${leftOut === 1 ? '' : 's'} will be left out (errors / not approved).`}
+        confirmText="Import"
+      />
+      <ConfirmDialog
+        isOpen={dialog === 'discard'}
+        onClose={() => setDialog('')}
+        onConfirm={discard}
+        title="Discard this draft?"
+        message="Nothing has been saved. You would need to upload the file again."
+        confirmText="Discard"
+      />
+      <ConfirmDialog
+        isOpen={!!removing}
+        onClose={() => setRemoving(null)}
+        onConfirm={() => removing && ed.remove(removing)}
+        title="Remove this row?"
+        message={`${removing?.label || 'This row'} is taken out of the draft. Your original file is not changed. Rows that depend on it get new problems. You can undo this.`}
+        confirmText="Remove row"
+      />
+    </>
+  );
+}

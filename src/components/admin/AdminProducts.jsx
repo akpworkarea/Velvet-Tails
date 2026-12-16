@@ -1,7 +1,7 @@
 // Admin product list using GET /api/products (active only) with Plum Console DataTable; props: none.
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, Search, Pencil, Trash2, ShoppingBag } from 'lucide-react';
+import { FileUp, Plus, Search, Pencil, Trash2, ShoppingBag } from 'lucide-react';
 import api, { errMsg } from '@/services/api';
 import useFetch from '@/hooks/useFetch';
 import usePageTitle from '@/hooks/usePageTitle';
@@ -199,10 +199,16 @@ export default function AdminProducts() {
       <PageHeader
         title="Products"
         actions={
-          <Btn onClick={() => navigate('/admin/products/new')}>
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            New product
-          </Btn>
+          <>
+            <Btn variant="outline" onClick={() => navigate('/admin/products/bulk-import')}>
+              <FileUp className="w-4 h-4" aria-hidden="true" />
+              Bulk import
+            </Btn>
+            <Btn onClick={() => navigate('/admin/products/new')}>
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              New product
+            </Btn>
+          </>
         }
       >
         {data ? `${data.total} active products` : 'Loading…'}

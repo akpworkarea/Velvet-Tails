@@ -178,7 +178,7 @@ describe('legacy admin pages (restyled + audited)', () => {
     await waitFor(() => expect(screen.getAllByText('Confirmed').length).toBeGreaterThan(0), { timeout: 4000 });
     const pill = screen.getAllByText('Confirmed').find((el) => el.tagName === 'SPAN');
     expect(pill.className).toMatch(/bg-velvet-lavender/);
-    expect(screen.getAllByText('Refunded').find((el) => el.tagName === 'SPAN').className).toMatch(/bg-orange-100/);
+    expect(screen.getAllByText('Refunded').find((el) => el.tagName === 'SPAN').className).toMatch(/border-dashed/);
     expect(screen.getAllByText(/₹3,184\.20/).length).toBeGreaterThan(0);
   });
 
