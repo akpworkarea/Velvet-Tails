@@ -84,12 +84,12 @@ export default function CategoryPage() {
                 key={c.id}
                 to={`/${petSlug}/${c.slug}`}
                 className={cn(
-                  'inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-full bg-white border-3 border-velvet-plum shadow-sticker-sm text-xs font-extrabold uppercase tracking-wider text-velvet-plum hover:bg-velvet-golden transition-colors whitespace-nowrap shrink-0',
+                  'inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-full bg-white border-3 border-velvet-plum shadow-sticker-sm text-xs font-extrabold uppercase tracking-wider text-velvet-plum hover:bg-velvet-golden transition-colors whitespace-nowrap shrink-0 max-w-full',
                   recipes.stickerInteractive,
                   recipes.focusRing
                 )}
               >
-                <span>{c.name}</span>
+                <span className="truncate">{c.name}</span>
                 <span className="text-xs font-semibold text-velvet-muted">({c.productCount})</span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </Link>

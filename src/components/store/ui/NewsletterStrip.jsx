@@ -70,7 +70,7 @@ export default function NewsletterStrip({ className = '' }) {
                 <span>{status.message}</span>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="flex flex-col md:flex-row gap-3 w-full md:w-[440px]">
+              <form onSubmit={handleSubmit} className="flex flex-col md:flex-row gap-3 w-full md:w-[440px] md:max-w-full">
                 <input
                   type="text"
                   name="website"

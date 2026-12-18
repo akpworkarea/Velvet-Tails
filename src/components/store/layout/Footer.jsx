@@ -5,21 +5,31 @@ import { Mail, Clock, Phone } from 'lucide-react';
 import { CONTACT, SOCIAL, RETURN_DAYS } from '@/config/storeRules';
 import { recipes } from '@/theme/recipes';
 import { cn } from '@/utils/cn';
+import useMenu from '@/hooks/useMenu';
 import FooterColumn from './FooterColumn';
 import PaymentBadges from './PaymentBadges';
 import SocialLink from './SocialLink';
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
+  const { petTypes } = useMenu();
   const linkCls = cn(
     'hover:text-velvet-golden transition-colors inline-block py-0.5 rounded',
     recipes.focusRing
   );
 
+  // Pet links come from the same menu API as the header, so nav and footer never disagree.
+  // Falls back to Dogs/Cats while the menu is loading or if the request fails.
+  const petLinks = petTypes.length
+    ? petTypes.slice(0, 8).map((p) => ({ to: `/${p.slug}`, label: p.name }))
+    : [
+        { to: '/dogs', label: 'Dogs' },
+        { to: '/cats', label: 'Cats' },
+      ];
+
   const shopLinks = [
     { to: '/shop', label: 'All Products' },
-    { to: '/dogs', label: 'Dogs' },
-    { to: '/cats', label: 'Cats' },
+    ...petLinks,
     { to: '/shop?badge=new', label: 'New Arrivals' },
     { to: '/shop?badge=bestseller', label: 'Bestsellers' },
   ];

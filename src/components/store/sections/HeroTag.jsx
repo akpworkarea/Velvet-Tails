@@ -128,16 +128,16 @@ export default function HeroTag({
             )}
           >
             {chips.map((chip) => (
-              <li key={chip.to + chip.label} className="shrink-0">
+              <li key={chip.to + chip.label} className="shrink-0 max-w-full">
                 <Link
                   to={chip.to}
                   className={cn(
-                    'inline-flex items-center px-5 py-2.5 min-h-[44px] rounded-full bg-white border-3 border-velvet-plum shadow-sticker-sm text-xs font-extrabold uppercase tracking-wider text-velvet-plum hover:bg-velvet-golden transition-colors whitespace-nowrap',
+                    'inline-flex items-center px-5 py-2.5 min-h-[44px] rounded-full bg-white border-3 border-velvet-plum shadow-sticker-sm text-xs font-extrabold uppercase tracking-wider text-velvet-plum hover:bg-velvet-golden transition-colors whitespace-nowrap max-w-full',
                     recipes.stickerInteractive,
                     recipes.focusRing
                   )}
                 >
-                  {chip.label}
+                  <span className="truncate">{chip.label}</span>
                 </Link>
               </li>
             ))}

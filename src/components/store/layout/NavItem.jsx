@@ -5,14 +5,14 @@ import { cn } from '@/utils/cn';
 import { recipes } from '@/theme/recipes';
 
 const baseCls = cn(
-  'relative inline-flex items-center min-h-[44px] px-2.5 xl:px-3.5 py-2 rounded-full text-[13px] font-extrabold uppercase tracking-[0.08em] whitespace-nowrap transition-colors',
+  'relative inline-flex items-center min-h-[44px] max-w-[180px] px-2.5 2xl:px-3.5 py-2 rounded-full text-[13px] font-extrabold uppercase tracking-[0.08em] whitespace-nowrap transition-colors',
   recipes.focusRing
 );
 
 function NavContent({ children, active }) {
   return (
     <>
-      <span className="inline-flex items-center">{children}</span>
+      <span className="inline-flex items-center min-w-0">{children}</span>
       {active && (
         <span
           aria-hidden="true"

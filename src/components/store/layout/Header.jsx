@@ -26,6 +26,9 @@ import MegaMenu from './MegaMenu';
 import MobileDrawer from './MobileDrawer';
 import SearchOverlay from './SearchOverlay';
 
+// Max pet types shown in the top bar (the 4th only from 2xl). Every pet type is still reachable via the Shop mega menu / mobile drawer.
+const NAV_PET_LIMIT = 4;
+
 export default function Header() {
   const [megaOpen, setMegaOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -91,13 +94,13 @@ export default function Header() {
       <header className="sticky top-0 z-40 bg-velvet-page border-b-3 border-velvet-plum font-body">
         <div className="max-w-7xl mx-auto px-3 md:px-6 lg:px-8">
           <div className="flex items-center justify-between h-[72px] md:h-20 gap-1.5 sm:gap-2">
-            {/* Left cluster: Hamburger (below lg) + Brand Logo */}
-            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
+            {/* Left cluster: Hamburger (below xl) + Brand Logo */}
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(true)}
                 className={cn(
-                  'lg:hidden w-11 h-11 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full border-3 border-velvet-plum bg-white text-velvet-plum shadow-sticker-sm shrink-0',
+                  'xl:hidden w-11 h-11 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full border-3 border-velvet-plum bg-white text-velvet-plum shadow-sticker-sm shrink-0',
                   recipes.stickerInteractive,
                   recipes.focusRing
                 )}
@@ -109,7 +112,7 @@ export default function Header() {
               <Link
                 to="/"
                 className={cn(
-                  'inline-flex items-center py-1 rounded-xl min-w-0 shrink',
+                  'inline-flex items-center py-1 rounded-xl shrink-0',
                   recipes.focusRing
                 )}
               >
@@ -123,8 +126,8 @@ export default function Header() {
               </Link>
             </div>
 
-            {/* Desktop Navigation Links (lg+) */}
-            <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1.5 h-full" aria-label="Main navigation">
+            {/* Desktop Navigation Links (xl+) */}
+            <nav className="hidden xl:flex flex-1 min-w-0 items-center justify-center gap-0.5 2xl:gap-1.5 h-full overflow-x-auto no-scrollbar" aria-label="Main navigation">
               <NavItem to="/" end>
                 HOME
               </NavItem>
@@ -148,9 +151,14 @@ export default function Header() {
                 </NavItem>
               </div>
 
-              {petTypes.map((p) => (
-                <NavItem key={p.id} to={`/${p.slug}`}>
-                  {p.name.toUpperCase()}
+              {petTypes.slice(0, NAV_PET_LIMIT).map((p, i) => (
+                <NavItem
+                  key={p.id}
+                  to={`/${p.slug}`}
+                  className={i >= 3 ? 'hidden 2xl:inline-flex' : ''}
+                  title={p.name}
+                >
+                  <span className="truncate">{p.name.toUpperCase()}</span>
                 </NavItem>
               ))}
 
@@ -205,7 +213,7 @@ export default function Header() {
                         role="menu"
                         className="absolute right-0 mt-2 w-56 bg-white rounded-[20px] shadow-sticker border-3 border-velvet-plum py-2 z-50 motion-safe:animate-fadeIn motion-reduce:animate-none"
                       >
-                        <div className="px-4 py-2.5 border-b-2 border-dashed border-velvet-lavender-deep text-xs font-medium text-velvet-muted">
+                        <div className="px-4 py-2.5 border-b-2 border-dashed border-velvet-lavender-deep text-xs font-medium text-velvet-muted break-words">
                           Signed in as{' '}
                           <span className="font-extrabold text-velvet-plum">
                             {user?.name || 'Customer'}
@@ -273,6 +281,7 @@ export default function Header() {
 
               <HeaderIconButton
                 to="/account/wishlist"
+                className="hidden sm:inline-flex"
                 label="Wishlist"
                 badge={<CountBadge count={wishlistCount} className="absolute -top-0.5 -right-0.5" />}
               >

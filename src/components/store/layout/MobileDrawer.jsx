@@ -1,4 +1,4 @@
-// Mobile and tablet navigation drawer (below lg) with 200ms slide-in, category accordions, wishlist, and account actions; props: { isOpen, onClose }.
+// Mobile and tablet navigation drawer (below xl) with 200ms slide-in, category accordions, wishlist, and account actions; props: { isOpen, onClose }.
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -46,7 +46,7 @@ export default function MobileDrawer({ isOpen, onClose }) {
       onClose={onClose}
       placement="left"
       label="Menu"
-      className="lg:hidden overflow-hidden"
+      className="xl:hidden overflow-hidden"
     >
       <div
         ref={drawerRef}
@@ -87,7 +87,7 @@ export default function MobileDrawer({ isOpen, onClose }) {
                 aria-expanded={!!open[pet.id]}
                 className={cn('w-full justify-between', itemCls, open[pet.id] && activeAccordionCls)}
               >
-                <span>{pet.name}</span>
+                <span className="min-w-0 break-words text-left">{pet.name}</span>
                 <Chev on={open[pet.id]} />
               </button>
               {open[pet.id] && (
@@ -95,7 +95,7 @@ export default function MobileDrawer({ isOpen, onClose }) {
                   <Link
                     to={`/${pet.slug}`}
                     onClick={onClose}
-                    className={cn('block text-xs font-extrabold text-velvet-purple py-1.5 rounded', recipes.focusRing)}
+                    className={cn('block break-words text-xs font-extrabold text-velvet-purple py-1.5 rounded', recipes.focusRing)}
                   >
                     Shop all {pet.name} →
                   </Link>
@@ -104,7 +104,7 @@ export default function MobileDrawer({ isOpen, onClose }) {
                       <Link
                         to={`/${pet.slug}/${c.slug}`}
                         onClick={onClose}
-                        className={cn('block text-sm font-bold text-velvet-plum py-1 hover:text-velvet-purple rounded', recipes.focusRing)}
+                        className={cn('block break-words text-sm font-bold text-velvet-plum py-1 hover:text-velvet-purple rounded', recipes.focusRing)}
                       >
                         {c.name}
                       </Link>
@@ -113,7 +113,7 @@ export default function MobileDrawer({ isOpen, onClose }) {
                           key={s.id}
                           to={`/${pet.slug}/${s.slug}`}
                           onClick={onClose}
-                          className={cn('block pl-3 text-xs font-semibold text-velvet-muted hover:text-velvet-purple py-1 rounded', recipes.focusRing)}
+                          className={cn('block break-words pl-3 text-xs font-semibold text-velvet-muted hover:text-velvet-purple py-1 rounded', recipes.focusRing)}
                         >
                           {s.name}
                         </Link>
@@ -148,7 +148,7 @@ export default function MobileDrawer({ isOpen, onClose }) {
                     key={c.id}
                     to={`/collections/${c.slug}`}
                     onClick={onClose}
-                    className={cn('block py-1 text-velvet-plum hover:text-velvet-purple rounded', recipes.focusRing)}
+                    className={cn('block break-words py-1 text-velvet-plum hover:text-velvet-purple rounded', recipes.focusRing)}
                   >
                     {c.name}
                   </Link>
@@ -168,7 +168,7 @@ export default function MobileDrawer({ isOpen, onClose }) {
           </Link>
           {isAuthenticated ? (
             <>
-              <p className="px-4 text-xs text-velvet-muted">
+              <p className="px-4 text-xs text-velvet-muted break-words">
                 Signed in as <span className="font-extrabold text-velvet-plum">{user?.name}</span>
               </p>
               <Link to="/account" onClick={onClose} className={itemCls}>My account</Link>

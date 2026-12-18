@@ -26,9 +26,9 @@ export default function MegaMenu({ isOpen, onClose, onMouseEnter, onMouseLeave }
     <div
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave || onClose}
-      className="hidden lg:block absolute top-full left-0 w-full bg-white border-b-3 border-velvet-plum shadow-sticker-lg z-40 motion-safe:animate-fadeIn motion-reduce:animate-none"
+      className="hidden xl:block absolute top-full left-0 w-full bg-white border-b-3 border-velvet-plum shadow-sticker-lg z-40 motion-safe:animate-fadeIn motion-reduce:animate-none"
     >
-      <div className="max-w-7xl mx-auto px-6 lg:px-8 py-8">
+      <div className="max-w-7xl mx-auto px-6 xl:px-8 py-8 max-h-[70vh] overflow-y-auto overscroll-contain">
         <div
           className={cn(
             'grid gap-8',
@@ -36,7 +36,7 @@ export default function MegaMenu({ isOpen, onClose, onMouseEnter, onMouseLeave }
           )}
         >
           {petTypes.map((pet) => (
-            <div key={pet.id}>
+            <div key={pet.id} className="min-w-0 break-words">
               <h3 className={headingCls}>
                 <Link
                   to={`/${pet.slug}`}
