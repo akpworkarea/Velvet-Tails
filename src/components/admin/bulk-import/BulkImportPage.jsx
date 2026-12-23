@@ -171,7 +171,7 @@ export default function BulkImportPage() {
             <span className="text-xs font-bold text-velvet-muted">Recommended</span>
             <Btn variant="ghost" onClick={() => template('csv')}>Download CSV templates</Btn>
           </div>
-          <p className="text-xs text-velvet-muted mt-2">Fill in the tabs you need. Read the “Guide” tab inside the file first.</p>
+          <p className="text-xs text-velvet-muted mt-2">Fill in the tabs you need. Read the “Guide” tab inside the file first. “Existing products” and “Existing variants” list what is already in the shop, with the product codes to copy.</p>
         </section>
 
         <fieldset disabled={busy} className="space-y-6 min-w-0">

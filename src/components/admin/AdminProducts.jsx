@@ -1,4 +1,4 @@
-// Admin product list using GET /api/products (active only) with Plum Console DataTable; props: none.
+// Admin product list (GET /api/admin/products): active AND inactive products, searchable by name or product code; props: none.
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FileUp, Plus, Search, Pencil, Trash2, ShoppingBag } from 'lucide-react';
@@ -17,6 +17,7 @@ import {
   DataTable,
   EmptyState,
 } from './ui/kit';
+import Tabs from './ui/Tabs';
 import { inputCls } from './ui/helpers';
 
 export default function AdminProducts() {
@@ -25,21 +26,28 @@ export default function AdminProducts() {
   const [q, setQ] = useState('');
   const [applied, setApplied] = useState('');
   const [page, setPage] = useState(1);
-  const [openId, setOpenId] = useState('');
+  const [status, setStatus] = useState('all');
   const { data, loading, error, reload } = useFetch(
-    async () =>
+    async (signal) =>
       (
-        await api.get('/products', {
-          params: { q: applied || undefined, page, limit: 20, sort: 'newest' },
+        await api.get('/admin/products', {
+          params: { q: applied || undefined, status, page, limit: 20 },
+          signal,
         })
       ).data,
-    `${applied}:${page}`
+    `${applied}:${status}:${page}`
   );
+  const counts = data?.counts;
+  const tabs = [
+    { value: 'all', label: 'All', count: counts?.all },
+    { value: 'active', label: 'Active', count: counts?.active },
+    { value: 'inactive', label: 'Inactive', count: counts?.inactive },
+  ];
 
   const remove = async (p) => {
     if (
       !window.confirm(
-        `Delete “${p.title}” permanently? Consider deactivating it instead if it appears in past orders.`
+        `Delete “${p.title}” (${p.productCode || 'no code'}) permanently? It is also removed from collections and related-product lists. Consider deactivating it instead if it appears in past orders.`
       )
     )
       return;
@@ -59,14 +67,18 @@ export default function AdminProducts() {
       cell: (p) => (
         <div className="flex items-center gap-3 min-w-[220px]">
           <img
-            src={p.images?.[0]?.url || '/logo/215344079_padded_logo.png'}
+            src={p.image || '/logo/215344079_padded_logo.png'}
             alt=""
             className="w-11 h-11 rounded-console border border-velvet-line object-cover bg-velvet-lavender shrink-0"
           />
           <div className="min-w-0">
             <p className="font-bold text-velvet-ink truncate">{p.title}</p>
-            <p className="text-xs text-velvet-muted truncate">
-              {p.hasVariants ? `${p.variantCount} variants` : p.sku || ''}
+            <p className="flex flex-wrap items-center gap-1.5 mt-0.5">
+              <code className="font-mono text-[11px] font-bold text-velvet-purple bg-velvet-lavender border border-velvet-line rounded px-1.5 py-0.5">
+                {p.productCode || 'no code'}
+              </code>
+              {!p.isActive && <StatusPill tone="bad">Inactive</StatusPill>}
+              {p.variantCount > 0 && <span className="text-xs text-velvet-muted">{p.variantCount} variants</span>}
             </p>
           </div>
         </div>
@@ -144,12 +156,18 @@ export default function AdminProducts() {
     <div className="space-y-3">
       <div className="flex items-start gap-3">
         <img
-          src={p.images?.[0]?.url || '/logo/215344079_padded_logo.png'}
+          src={p.image || '/logo/215344079_padded_logo.png'}
           alt=""
           className="w-14 h-14 rounded-console border border-velvet-line object-cover bg-velvet-lavender shrink-0"
         />
         <div className="flex-1 min-w-0">
           <p className="font-bold text-sm text-velvet-ink truncate">{p.title}</p>
+          <p className="flex flex-wrap items-center gap-1.5 mt-1">
+            <code className="font-mono text-[11px] font-bold text-velvet-purple bg-velvet-lavender border border-velvet-line rounded px-1.5 py-0.5">
+              {p.productCode || 'no code'}
+            </code>
+            {!p.isActive && <StatusPill tone="bad">Inactive</StatusPill>}
+          </p>
           <p className="text-xs text-velvet-muted mt-0.5">
             {p.petType?.name} › {p.subcategory?.name || p.category?.name}
           </p>
@@ -211,7 +229,7 @@ export default function AdminProducts() {
           </>
         }
       >
-        {data ? `${data.total} active products` : 'Loading…'}
+        {counts ? `${counts.all} products · ${counts.active} active · ${counts.inactive} inactive` : 'Loading…'}
       </PageHeader>
 
       <form
@@ -232,12 +250,22 @@ export default function AdminProducts() {
             className={`${inputCls} !pl-10`}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search products…"
-            aria-label="Search products"
+            placeholder="Search by name or product code…"
+            aria-label="Search products by name or product code"
           />
         </div>
         <Btn type="submit">Search</Btn>
       </form>
+
+      <Tabs
+        variant="pills"
+        items={tabs}
+        value={status}
+        onChange={(v) => {
+          setStatus(v);
+          setPage(1);
+        }}
+      />
 
       {error && <Alert className="mb-4">{error}</Alert>}
 
@@ -246,35 +274,16 @@ export default function AdminProducts() {
         rows={data?.items || []}
         rowKey="_id"
         loading={loading && !data}
-        caption="Active store products"
+        caption="Store products, active and inactive"
         renderCard={renderCard}
-        empty={<EmptyState icon={ShoppingBag} title="No products found." />}
+        empty={<EmptyState icon={ShoppingBag} title={applied ? `No products match “${applied}”.` : status === 'inactive' ? 'No inactive products.' : 'No products found.'} />}
       />
 
       <Pager page={data?.page || 1} totalPages={data?.totalPages || 1} onPage={setPage} />
 
-      <Card className="p-4 mt-6 !bg-velvet-lavender/50 text-xs text-velvet-muted space-y-2.5">
-        <p>
-          <strong className="text-velvet-ink">Inactive products</strong> are hidden from this list (the API only exposes active products). To edit one, paste its product ID:
-        </p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (openId.trim()) navigate(`/admin/products/${openId.trim()}/edit`);
-          }}
-          className="flex flex-col sm:flex-row gap-2 max-w-[460px]"
-        >
-          <input
-            className={inputCls}
-            value={openId}
-            onChange={(e) => setOpenId(e.target.value)}
-            placeholder="Product ID"
-            aria-label="Product ID"
-          />
-          <Btn variant="outline" type="submit">
-            Open
-          </Btn>
-        </form>
+      <Card className="p-4 mt-6 !bg-velvet-lavender/50 text-xs text-velvet-muted">
+        <strong className="text-velvet-ink">Inactive products</strong> are hidden from customers but stay here, so you can edit, switch them back on or delete them.
+        The product code is the short name to use in bulk import files.
       </Card>
     </>
   );

@@ -1,7 +1,8 @@
-// Shipping dimensions and related product IDs card for AdminProductForm; props: { dims, related, onChangeDim, onChangeRelated }.
+// Shipping dimensions and related products card for AdminProductForm; props: { dims, related (ids), relatedKnown, productId, onChangeDim, onChangeRelated(ids) }.
 import React from 'react';
 import Field from '../ui/Field';
 import FormSection from '../ui/FormSection';
+import ProductPicker from '../ui/ProductPicker';
 import { inputCls } from '../ui/helpers';
 import { cn } from '@/utils/cn';
 
@@ -12,7 +13,7 @@ const DIM_FIELDS = [
   ['weight', 'Weight (kg)'],
 ];
 
-export default function ShippingCard({ dims, related, onChangeDim, onChangeRelated }) {
+export default function ShippingCard({ dims, related, relatedKnown, productId, onChangeDim, onChangeRelated }) {
   return (
     <FormSection title="Shipping dimensions & related">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -30,12 +31,15 @@ export default function ShippingCard({ dims, related, onChangeDim, onChangeRelat
         ))}
       </div>
 
-      <Field
-        label="Related product IDs"
-        hint="Comma separated, max 12 (shown under “Complete the look”)"
-      >
-        <input className={inputCls} value={related} onChange={onChangeRelated} />
-      </Field>
+      <ProductPicker
+        label="Related products"
+        ids={related}
+        known={relatedKnown}
+        excludeId={productId}
+        max={12}
+        onChange={onChangeRelated}
+        hint="Shown under “Complete the look”, in this order. Search by name or product code; inactive products can be linked but customers won't see them."
+      />
     </FormSection>
   );
 }

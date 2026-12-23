@@ -1,6 +1,6 @@
 // Collections (rule-based or manual) – guide §9.8
 import React, { useState } from 'react';
-import { Plus, Pencil, Trash2, ArrowUp, X, Layers } from 'lucide-react';
+import { Plus, Pencil, Trash2, Layers } from 'lucide-react';
 import api, { errMsg } from '@/services/api';
 import useFetch from '@/hooks/useFetch';
 import usePageTitle from '@/hooks/usePageTitle';
@@ -19,6 +19,7 @@ import {
   EmptyState,
 } from './ui/kit';
 import FileField from './ui/FileField';
+import ProductPicker from './ui/ProductPicker';
 import { inputCls, toFormData } from './ui/helpers';
 import { cn } from '@/utils/cn';
 
@@ -60,7 +61,6 @@ function CollectionModal({ open, onClose, item, onSaved }) {
   }));
   const [file, setFile] = useState(null);
   const [state, setState] = useState({ busy: false, error: '' });
-  const [pick, setPick] = useState('');
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
 
   const submit = async (e) => {
@@ -196,75 +196,13 @@ function CollectionModal({ open, onClose, item, onSaved }) {
             />
           </Field>
         ) : (
-          <div className="space-y-2.5">
-            <span className="block text-[12.5px] font-extrabold text-velvet-plum">
-              Products (in display order)
-            </span>
-            <div className="flex gap-2">
-              <input
-                className={inputCls}
-                value={pick}
-                onChange={(e) => setPick(e.target.value)}
-                placeholder="Product ID"
-                aria-label="Product ID to add"
-              />
-              <Btn
-                variant="outline"
-                onClick={() => {
-                  if (pick.trim()) {
-                    setF((p) => ({ ...p, productIds: [...p.productIds, pick.trim()] }));
-                    setPick('');
-                  }
-                }}
-              >
-                Add
-              </Btn>
-            </div>
-            <p className="text-xs text-velvet-muted">Add product IDs</p>
-            {f.productIds.length > 0 && (
-              <ul className="space-y-1.5">
-                {f.productIds.map((id, i) => (
-                  <li
-                    key={`${id}-${i}`}
-                    className="flex items-center gap-2 text-xs px-3 py-1.5 rounded-console border border-velvet-line bg-velvet-lavender/30"
-                  >
-                    <span className="w-5 text-velvet-muted font-bold tabular-nums">{i + 1}.</span>
-                    <code className="flex-1 truncate font-mono text-velvet-ink">{id}</code>
-                    <Btn
-                      variant="ghost"
-                      size="sm"
-                      aria-label="Move up"
-                      disabled={i === 0}
-                      onClick={() =>
-                        setF((p) => {
-                          const a = [...p.productIds];
-                          [a[i - 1], a[i]] = [a[i], a[i - 1]];
-                          return { ...p, productIds: a };
-                        })
-                      }
-                      className="!px-2"
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
-                    </Btn>
-                    <Btn
-                      variant="dangerOutline"
-                      size="sm"
-                      aria-label="Remove"
-                      onClick={() =>
-                        setF((p) => ({
-                          ...p,
-                          productIds: p.productIds.filter((_, j) => j !== i),
-                        }))
-                      }
-                      className="!px-2"
-                    >
-                      <X className="w-3.5 h-3.5" aria-hidden="true" />
-                    </Btn>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <ProductPicker
+            label="Products (in display order)"
+            ids={f.productIds}
+            max={200}
+            onChange={(ids) => setF((p) => ({ ...p, productIds: ids }))}
+            hint="Search by product name or code, then click a product to add it. Inactive products can be added but customers won't see them."
+          />
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
