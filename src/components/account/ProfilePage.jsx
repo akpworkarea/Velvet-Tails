@@ -9,6 +9,7 @@ import StickerCard from '@/components/store/ui/StickerCard';
 import Button from '@/components/store/ui/Button';
 import InlineAlert from '@/components/store/ui/InlineAlert';
 import { toast } from '@/utils/toast';
+import NewsletterPreference from './NewsletterPreference';
 
 export default function ProfilePage() {
   usePageTitle('My profile');
@@ -136,6 +137,8 @@ export default function ProfilePage() {
           {pwBusy ? 'Updating…' : 'Update password'}
         </Button>
       </StickerCard>
+
+      <NewsletterPreference />
     </div>
   );
 }

@@ -37,11 +37,18 @@ export const getSuggestions = (q, limit = 5, signal) => get('/search/suggest', {
 
 export const getPublicDiscounts = () => get('/discounts');
 
-export const postNewsletter = (email, source = 'storefront') =>
-  api.post('/newsletter/subscribe', { email: email.trim().toLowerCase(), source, website: '' });
+export const postNewsletter = async (email, source = 'storefront') =>
+  (await api.post('/newsletter/subscribe', { email: email.trim().toLowerCase(), source, website: '' })).data;
 
 export const postContact = (body) => api.post('/contact', { ...body, website: '' });
 export const postTrack = (orderNumber, email) =>
   api.post('/track', { orderNumber: orderNumber.trim(), email: email.trim().toLowerCase() });
 
 export const joinWaitlist = (body) => api.post('/waitlist', body);
+
+/* ── newsletter: logged-in calls use their own protected routes (account email only) ── */
+export const getMyNewsletter = async () => (await api.get('/newsletter/me')).data;
+export const subscribeMe = (source) => api.post('/newsletter/me/subscribe', { source });
+export const unsubscribeMe = () => api.post('/newsletter/me/unsubscribe');
+export const requestUnsubscribeLink = (email) =>
+  api.post('/newsletter/unsubscribe-request', { email: email.trim().toLowerCase() });

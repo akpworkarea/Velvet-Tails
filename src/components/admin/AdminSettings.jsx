@@ -7,6 +7,7 @@ import { PageHeader, Btn, Alert, Spinner, StickyActionBar } from './ui/kit';
 import ShippingSettingsCard from './rules/ShippingSettingsCard';
 import CartLimitsCard from './rules/CartLimitsCard';
 import ReviewSettingsCard from './rules/ReviewSettingsCard';
+import NewsletterSettingsCard from './rules/NewsletterSettingsCard';
 
 export default function AdminSettings() {
   usePageTitle('Settings · Admin');
@@ -31,6 +32,7 @@ export default function AdminSettings() {
           reviewsRequirePurchase: !!s.reviewsRequirePurchase,
           reviewsAutoApprove: !!s.reviewsAutoApprove,
           popularSearches: (s.popularSearches || []).join(', '),
+          newsletterDailyLimit: s.newsletterDailyLimit ?? 300,
         });
       })
       .catch((e) => setError(errMsg(e)));
@@ -66,6 +68,7 @@ export default function AdminSettings() {
         reviewsRequirePurchase: f.reviewsRequirePurchase,
         reviewsAutoApprove: f.reviewsAutoApprove,
         popularSearches: popular,
+        newsletterDailyLimit: f.newsletterDailyLimit,
       });
       toast.success('Settings saved');
     } catch (err) {
@@ -96,6 +99,8 @@ export default function AdminSettings() {
         onToggle={(k, v) => setF((p) => ({ ...p, [k]: v }))}
         onChangeField={set}
       />
+
+      <NewsletterSettingsCard values={f} onChangeField={set} />
 
       <StickyActionBar
         floating

@@ -44,7 +44,7 @@ export const SOCIAL = {
 export const PAYMENT_BADGES = ['VISA', 'MASTERCARD', 'RUPAY', 'UPI'];
 
 export const FEATURES = {
-    newsletter: false,
+    newsletter: true,
     offerBanner: true,
     testimonials: true,
     testimonialsVerifiedLabel: false,

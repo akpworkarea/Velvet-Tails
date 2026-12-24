@@ -49,6 +49,7 @@ export const ADMIN_NAV_GROUPS = [
       { to: '/admin/reviews', label: 'Reviews', Icon: Star, badge: 'reviews' },
       { to: '/admin/contact', label: 'Contact inbox', Icon: Mail, badge: 'contact' },
       { to: '/admin/waitlist', label: 'Waitlist', Icon: Bell },
+      { to: '/admin/newsletter', label: 'Newsletter', Icon: Mail },
     ],
   },
   {

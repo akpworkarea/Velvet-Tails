@@ -48,6 +48,7 @@ const WaitlistPage = lazy(() => import('@/components/account/WaitlistPage.jsx'))
 const ContactPage = lazy(() => import('@/components/support/ContactPage.jsx'));
 const TrackOrderPage = lazy(() => import('@/components/support/TrackOrderPage.jsx'));
 const WaitlistUnsubscribe = lazy(() => import('@/components/support/WaitlistUnsubscribe.jsx'));
+const NewsletterAction = lazy(() => import('@/components/support/NewsletterAction.jsx'));
 
 // Policies
 const RefundPolicy = lazy(() => import('@/components/policies/RefundPolicy.jsx'));
@@ -67,6 +68,7 @@ const AdminSettings = lazy(() => import('@/components/admin/AdminSettings.jsx'))
 const AdminReviews = lazy(() => import('@/components/admin/AdminReviews.jsx'));
 const AdminContact = lazy(() => import('@/components/admin/AdminContact.jsx'));
 const AdminWaitlist = lazy(() => import('@/components/admin/AdminWaitlist.jsx'));
+const AdminNewsletter = lazy(() => import('@/components/admin/AdminNewsletter.jsx'));
 const BulkImportPage = lazy(() => import('@/components/admin/bulk-import/BulkImportPage.jsx'));
 const BulkImportJobPage = lazy(() => import('@/components/admin/bulk-import/BulkImportJobPage.jsx'));
 const DiscountsTable = lazy(() => import('@/components/admin/DiscountsTable.jsx'));
@@ -138,6 +140,8 @@ function App() {
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/track-order" element={<TrackOrderPage />} />
             <Route path="/waitlist/unsubscribe" element={<WaitlistUnsubscribe />} />
+            <Route path="/newsletter/confirm" element={<NewsletterAction action="confirm" />} />
+            <Route path="/newsletter/unsubscribe" element={<NewsletterAction action="unsubscribe" />} />
 
             {/* Policies */}
             <Route path="/return-policy" element={<RefundPolicy />} />
@@ -190,6 +194,7 @@ function App() {
             <Route path="reviews" element={<AdminReviews />} />
             <Route path="contact" element={<AdminContact />} />
             <Route path="waitlist" element={<AdminWaitlist />} />
+            <Route path="newsletter" element={<AdminNewsletter />} />
             <Route path="tax" element={<TaxConfig />} />
             <Route path="settings" element={<AdminSettings />} />
           </Route>
