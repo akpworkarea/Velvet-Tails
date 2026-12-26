@@ -1,111 +1,119 @@
-// Up to six pictures: add several, drag or use the arrows to reorder, tap one to replace it, pick a layout.
-import React, { useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ImagePlus, X } from 'lucide-react';
+// Banner and picture group. Clicking a picture opens its controls (PicturePanel).
+import React, { useState } from 'react';
+import { ImagePlus } from 'lucide-react';
 import { Btn } from '../ui/kit';
-import { toast } from '@/utils/toast';
 import { cn } from '@/utils/cn';
+import { cropUrl, keepOf } from '@/utils/newsletterFormat';
 
-export const MAX_IMAGES = 6;
-const INDEX = 'text/x-image-index';
+const INDEX = 'text/x-picture';
+const LAYOUTS = [['stack', 'Stacked', [[6]]], ['two', 'Two per row', [[3, 3]]], ['three', 'Three per row', [[2, 2, 2]]], ['onetwo', 'One + two', [[4, 2], [4, 2]]]];
 
-export default function ImageField({ images, layout, banner, uploading, onFiles, onChange }) {
-  const input = useRef(null);
-  const replacing = useRef(null);
-  const [over, setOver] = useState(false);
-
-  const take = (files, replaceAt) => {
-    const pictures = [...files].filter((f) => f.type.startsWith('image/'));
-    if (files.length && !pictures.length) return toast.error('Choose a picture file');
-    const room = replaceAt == null ? MAX_IMAGES - images.length : 1;
-    if (pictures.length > room) toast.error(`Up to ${MAX_IMAGES} images`);
-    if (pictures.length && room > 0) onFiles(pictures.slice(0, room), replaceAt);
-  };
-  const choose = (at) => { replacing.current = at; input.current.click(); };
-  const move = (from, to) => {
-    if (to < 0 || to >= images.length || from === to) return;
-    const next = [...images];
-    next.splice(to, 0, ...next.splice(from, 1));
-    onChange({ images: next });
-  };
-  const drop = (e, at) => {
+export default function ImageField({ banner, shape, images, layout, room, progress, selected, onSelect, onAdd, onDropFiles, onMove, onChange }) {
+  const [over, setOver] = useState('');
+  const busy = !!progress;
+  const drop = (e, area, at) => {
     e.preventDefault();
     e.stopPropagation();
-    setOver(false);
-    if (uploading) return;
+    setOver('');
+    if (busy) return;
     const from = e.dataTransfer.getData(INDEX);
-    if (from !== '') move(Number(from), at ?? images.length - 1);
-    else take(e.dataTransfer.files);
+    if (from) onMove(JSON.parse(from), { area, at });
+    else if (e.dataTransfer.files.length) onDropFiles([...e.dataTransfer.files], area);
   };
-  const icon = (label, Icon, onClick, disabled) => (
-    <Btn variant="outline" size="sm" aria-label={label} title={label} onClick={onClick} disabled={disabled}>
-      <Icon className="w-4 h-4" aria-hidden="true" />
-    </Btn>
+  const zone = (area) => ({
+    onDragOver: (e) => { e.preventDefault(); setOver(area); },
+    onDragLeave: () => setOver(''),
+    onDrop: (e) => drop(e, area),
+  });
+  const drag = (area, at) => ({
+    draggable: true,
+    onDragStart: (e) => e.dataTransfer.setData(INDEX, JSON.stringify({ area, at })),
+    onDrop: (e) => drop(e, area, at),
+  });
+  // the whole picture is the button
+  const pick = (area, at, label, img) => (
+    <button
+      type="button"
+      data-pic={`${area}-${at}`}
+      aria-label={`Edit ${label}`}
+      aria-expanded={selected?.area === area && selected.at === at}
+      title="Click to edit"
+      onClick={() => onSelect({ area, at })}
+      className={cn('block w-full rounded-lg cursor-pointer hover:outline hover:outline-2 hover:outline-velvet-purple', selected?.area === area && selected.at === at && 'outline outline-[3px] outline-velvet-purple')}
+    >
+      {img}
+    </button>
+  );
+  const addBox = (area, label, className) => (
+    <button
+      type="button"
+      disabled={busy || room < 1}
+      onClick={() => onAdd(area)}
+      className={cn('w-full rounded-console border-2 border-dashed border-velvet-line bg-white text-xs text-velvet-muted flex flex-col items-center justify-center gap-1.5 p-2 disabled:opacity-50', className)}
+    >
+      <ImagePlus className="w-6 h-6" aria-hidden="true" />
+      {label}
+    </button>
   );
 
   return (
-    <div>
-      <p className="text-xs font-extrabold mb-1.5">Images ({images.length} of {MAX_IMAGES})</p>
-      <ul
-        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => drop(e)}
-        className={cn('grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-console', over && 'outline-2 outline-dashed outline-velvet-purple')}
-      >
-        {images.map((url, i) => (
-          <li
-            key={`${url}-${i}`}
-            draggable
-            onDragStart={(e) => e.dataTransfer.setData(INDEX, String(i))}
-            onDrop={(e) => drop(e, i)}
-            className="p-1.5 rounded-console border border-velvet-line bg-white cursor-move"
-          >
-            <button type="button" className="block w-full" title="Replace this image" aria-label={`Replace image ${i + 1}`} disabled={uploading} onClick={() => choose(i)}>
-              <img src={url} alt={`Newsletter ${i + 1}`} draggable={false} className="w-full h-20 object-cover rounded-lg" />
-            </button>
-            <div className="flex justify-center gap-1 mt-1.5">
-              {icon(`Move image ${i + 1} earlier`, ArrowLeft, () => move(i, i - 1), i === 0 || uploading)}
-              {icon(`Move image ${i + 1} later`, ArrowRight, () => move(i, i + 1), i === images.length - 1 || uploading)}
-              {icon(`Remove image ${i + 1}`, X, () => onChange({ images: images.filter((_, n) => n !== i) }), uploading)}
+    <div className="space-y-4">
+      <div data-area="banner" {...zone('banner')} className={cn('rounded-console', over === 'banner' && 'outline outline-2 outline-velvet-purple')}>
+        <p className="text-xs font-extrabold mb-1.5">Banner (optional, always at the top)</p>
+        {banner ? (
+          <>
+            <div {...drag('banner', 0)}>
+              {pick('banner', 0, 'banner', (
+                <img
+                  src={cropUrl(banner, shape === 'original' ? '' : shape)}
+                  alt="Banner"
+                  draggable={false}
+                  style={shape === 'original' ? undefined : { aspectRatio: shape.replace(':', '/'), objectPosition: keepOf(banner) }}
+                  className="w-full object-cover rounded-lg"
+                />
+              ))}
             </div>
-          </li>
-        ))}
-        {images.length < MAX_IMAGES && (
-          <li className={images.length ? '' : 'col-span-full'}>
-            <button
-              type="button"
-              disabled={uploading}
-              onClick={() => choose(null)}
-              className="w-full h-full min-h-[120px] rounded-console border-2 border-dashed border-velvet-line bg-white text-xs text-velvet-muted flex flex-col items-center justify-center gap-1.5 p-2"
-            >
-              <ImagePlus className="w-6 h-6" aria-hidden="true" />
-              {uploading ? 'Uploading…' : 'Add images or drop here'}
-            </button>
-          </li>
+            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+              <span className="text-xs">Shape</span>
+              {[['2:1', '2:1'], ['3:1', '3:1'], ['original', 'Original']].map(([value, label]) => (
+                <Btn key={value} size="sm" variant={shape === value ? 'primary' : 'outline'} aria-pressed={shape === value} onClick={() => onChange({ bannerShape: value })}>{label}</Btn>
+              ))}
+            </div>
+          </>
+        ) : addBox('banner', 'Add banner (1200 × 600 looks best)', 'min-h-[90px]')}
+      </div>
+
+      <div data-area="group" {...zone('group')} className={cn('rounded-console', over === 'group' && 'outline outline-2 outline-velvet-purple')}>
+        <p className="text-xs font-extrabold mb-1.5">Picture group (above the text){images.length > 0 && <span className="font-normal text-velvet-muted"> · click a picture to edit it</span>}</p>
+        {images.length > 1 && (
+          <div className="flex flex-wrap gap-1.5 mb-2">
+            {LAYOUTS.map(([value, label, rows]) => (
+              <Btn key={value} size="sm" variant={layout === value ? 'primary' : 'outline'} aria-pressed={layout === value} aria-label={label} title={label} onClick={() => onChange({ imageLayout: value })}>
+                <span aria-hidden="true" className="flex flex-col gap-0.5 w-5">
+                  {rows.map((cells, r) => (
+                    <span key={r} className="flex gap-0.5">{cells.map((w, i) => <span key={i} style={{ flex: w }} className="h-1.5 bg-current rounded-[1px]" />)}</span>
+                  ))}
+                </span>
+                <span className="hidden sm:inline">{label}</span>
+              </Btn>
+            ))}
+          </div>
         )}
-      </ul>
-      <input
-        ref={input}
-        type="file"
-        accept="image/*"
-        multiple
-        hidden
-        aria-label="Upload image"
-        onChange={(e) => { take(e.target.files, replacing.current); e.target.value = ''; }}
-      />
-      {images.length > 1 && (
-        <div className="flex flex-wrap items-center gap-1.5 mt-2">
-          <span className="text-xs">Layout</span>
-          {[['stack', 'One below another'], ['grid', 'Two per row']].map(([value, label]) => (
-            <Btn key={value} size="sm" variant={layout === value ? 'primary' : 'outline'} aria-pressed={layout === value} onClick={() => onChange({ imageLayout: value })}>
-              {label}
-            </Btn>
+        <ul className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {images.map((url, i) => (
+            <li key={`${url}-${i}`} {...drag('group', i)} className={cn('p-1.5 rounded-console border bg-white cursor-move', selected?.area === 'group' && selected.at === i ? 'border-velvet-purple' : 'border-velvet-line')}>
+              {pick('group', i, `picture ${i + 1}`, (
+                <img src={cropUrl(url, '1:1', 300)} alt={`Picture ${i + 1}`} draggable={false} style={{ objectPosition: keepOf(url) }} className="w-full aspect-square object-cover rounded-lg" />
+              ))}
+            </li>
           ))}
-          {layout === 'grid' && (
-            <label className="flex items-center gap-1.5 text-xs font-bold min-h-[44px]">
-              <input type="checkbox" checked={banner} onChange={(e) => onChange({ imageBanner: e.target.checked })} />
-              First image as banner
-            </label>
-          )}
+          <li className={images.length ? '' : 'col-span-full'}>{addBox('group', 'Add pictures or drop here', 'h-full min-h-[110px]')}</li>
+        </ul>
+      </div>
+      {progress && (
+        <div role="status" className="text-xs">
+          Uploading {progress.n} of {progress.total}… {progress.percent}%
+          <div className="h-1.5 mt-1 rounded bg-velvet-line"><div className="h-1.5 rounded bg-velvet-purple" style={{ width: `${progress.percent}%` }} /></div>
         </div>
       )}
     </div>

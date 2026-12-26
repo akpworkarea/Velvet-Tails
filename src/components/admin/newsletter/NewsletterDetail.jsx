@@ -80,7 +80,7 @@ export default function NewsletterDetail({ id, onBack, onReuse }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] items-start">
         <iframe
           title="Sent newsletter"
-          sandbox=""
+          sandbox="allow-same-origin"
           srcDoc={c.html}
           className="order-2 lg:order-1 w-full h-[560px] rounded-console border border-velvet-line bg-white"
         />

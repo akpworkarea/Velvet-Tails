@@ -2,13 +2,23 @@
 // and saves it to the server shortly after typing stops.
 import api from '@/services/api';
 
-export const EMPTY = { subject: '', message: '', images: [], imageLayout: 'stack', imageBanner: true, buttonText: '', buttonUrl: '' };
-const hasText = (f) => !!(f.images.length || [f.subject, f.message, f.buttonText, f.buttonUrl].some((v) => v.trim()));
-export const pick = (d) => ({
-  ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, d[k] ?? EMPTY[k]])),
-  // records saved before multiple images
-  images: d.images?.length ? d.images : d.imageUrl ? [d.imageUrl] : [],
-});
+export const EMPTY = {
+  subject: '', message: '', bannerUrl: '', bannerShape: '2:1', images: [], imageLayout: 'stack', buttonText: '', buttonUrl: '',
+};
+const hasText = (f) => !!(f.bannerUrl || f.images.length || [f.subject, f.message, f.buttonText, f.buttonUrl].some((v) => v.trim()));
+export const pick = (d) => {
+  const f = Object.fromEntries(Object.keys(EMPTY).map((k) => [k, d[k] ?? EMPTY[k]]));
+  // older records: one image, or a "grid" whose first picture was the banner
+  f.images = d.images?.length ? d.images : d.imageUrl ? [d.imageUrl] : [];
+  if (f.imageLayout === 'grid') {
+    f.imageLayout = 'two';
+    if (!f.bannerUrl && d.imageBanner !== false && f.images.length) {
+      [f.bannerUrl, ...f.images] = f.images;
+      f.bannerShape = 'original';
+    }
+  }
+  return f;
+};
 const listeners = new Set();
 let owner = null;
 let current;
@@ -21,6 +31,9 @@ const newSession = (draft, loaded = true) => ({
   loaded, // false only until we have looked for a draft on the server
   queue: Promise.resolve(),
   timer: null,
+  past: [], // undo history of this newsletter, kept while you move around the admin
+  future: [],
+  burst: { key: '', at: 0 },
 });
 current = newSession(null, false);
 
@@ -68,14 +81,46 @@ const save = (session) => {
 export const flush = () => save(current);
 export const session = () => current;
 
-export const edit = (patch, target = current) => {
-  target.fields = { ...target.fields, ...patch };
+const change = (target, fields) => {
+  target.fields = fields;
   target.dirty = true;
   target.status = 'saving';
   clearTimeout(target.timer);
   target.timer = setTimeout(() => save(target), 800);
   emit();
 };
+
+const TYPED = ['subject', 'message', 'buttonText', 'buttonUrl'];
+const pictureLines = (text) => (text.match(/^!\[\]\(.*\)$/gm) || []).join();
+
+/** Every change can be undone. A burst of typing in one box counts as one step. */
+export const edit = (patch, target = current) => {
+  const before = target.fields;
+  const keys = Object.keys(patch).filter((k) => patch[k] !== before[k]);
+  if (!keys.length) return;
+  const key = keys.length === 1 && TYPED.includes(keys[0])
+    && !(keys[0] === 'message' && pictureLines(before.message) !== pictureLines(patch.message)) ? keys[0] : '';
+  const now = Date.now();
+  if (!(key && key === target.burst.key && now - target.burst.at < 1000)) {
+    target.past = [...target.past.slice(-99), before];
+  }
+  target.burst = { key, at: now };
+  target.future = [];
+  change(target, { ...before, ...patch });
+};
+
+const step = (from, to) => {
+  if (!current[from].length) return null;
+  current[to] = [...current[to], current.fields];
+  const fields = current[from][current[from].length - 1];
+  current[from] = current[from].slice(0, -1);
+  current.burst = { key: '', at: 0 };
+  const before = current.fields;
+  change(current, fields);
+  return { before, after: fields };
+};
+export const undo = () => step('past', 'future');
+export const redo = () => step('future', 'past');
 
 /** Start a blank newsletter; the one being written stays in Drafts. */
 export const startNew = () => {
