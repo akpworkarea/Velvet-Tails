@@ -37,7 +37,6 @@ export default function ImageField({ banner, shape, images, layout, room, progre
       data-pic={`${area}-${at}`}
       aria-label={`Edit ${label}`}
       aria-expanded={selected?.area === area && selected.at === at}
-      title="Click to edit"
       onClick={() => onSelect({ area, at })}
       className={cn('block w-full rounded-lg cursor-pointer hover:outline hover:outline-2 hover:outline-velvet-purple', selected?.area === area && selected.at === at && 'outline outline-[3px] outline-velvet-purple')}
     >

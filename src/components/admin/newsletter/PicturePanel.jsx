@@ -1,20 +1,19 @@
 // Controls for the clicked picture. With a mouse: a compact icon bar beside it, names on hover.
-// Touch screens (no hover): a panel from the bottom with a word under each icon.
+// Touch screens (no hover): one slim row of icons with words, at the bottom (a floating bar on tablets).
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crop, Image, LayoutGrid, PanelTop, RefreshCw, Square, Trash2, X } from 'lucide-react';
-import { Btn } from '../ui/kit';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crop, Image, LayoutGrid, Move, PanelTop, RefreshCw, Scaling, Square, Trash2, X } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { cropUrl, keepOf } from '@/utils/newsletterFormat';
 
 const ICONS = {
   crop: Crop, replace: RefreshCw, banner: PanelTop, group: LayoutGrid, delete: Trash2,
-  left: ArrowLeft, right: ArrowRight, up: ArrowUp, down: ArrowDown, full: Image, half: Square,
+  left: ArrowLeft, right: ArrowRight, up: ArrowUp, down: ArrowDown, full: Image, half: Square, size: Scaling, move: Move,
 };
 const PHONE = '(max-width: 639px), (hover: none)'; // "touch layout": phones and tablets
 const HINTS = {
   crop: 'Choose which part to keep', replace: 'Pick another picture in its place', banner: 'Move it to the top, full width',
-  group: 'Move it down with the other pictures', delete: 'Remove it. Undo brings it back', left: 'Move it to the left',
+  group: 'Move it down with the other pictures', delete: 'Remove it. Undo brings it back', size: 'Width and side', move: 'Change its place', left: 'Move it to the left',
   right: 'Move it to the right', up: 'Move it above the line before', down: 'Move it below the next line',
   full: 'Show it as wide as the email', half: 'Show it at half size',
 };
@@ -28,9 +27,10 @@ const isPhone = () => window.matchMedia(PHONE).matches;
 const findPicture = ({ area, at }) =>
   area === 'text' ? document.querySelectorAll('[aria-label="Message"] figure')[at] : document.querySelector(`[data-pic="${area}-${at}"]`);
 
-export default function PicturePanel({ where, title, url, ratio, rows, onKeep, onClose }) {
+export default function PicturePanel({ where, title, url, ratio, rows, startCropping = false, onKeep, onClose }) {
   const box = useRef(null);
-  const [cropping, setCropping] = useState(false);
+  const [cropping, setCropping] = useState(startCropping);
+  const [menu, setMenu] = useState(''); // touch: '', 'move' or 'size'
   const [hint, setHint] = useState(null); // { label, text }
   const phone = useSyncExternalStore(watchPhone, isPhone);
 
@@ -56,14 +56,30 @@ export default function PicturePanel({ where, title, url, ratio, rows, onKeep, o
   };
   useLayoutEffect(place);
 
+  // touch: scroll the picture into the space between the top bar and the panel
   useEffect(() => {
-    // phone: keep the tapped picture visible above the sheet
-    const picture = findPicture(where);
-    if (picture && box.current && window.matchMedia(PHONE).matches) {
-      const hidden = picture.getBoundingClientRect().bottom > window.innerHeight - box.current.offsetHeight - 12;
-      if (hidden) picture.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    }
-  }, [where]);
+    if (!isPhone()) return undefined;
+    let scroller = findPicture(where)?.parentElement;
+    while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+    const padded = scroller || document.body;
+    const before = padded.style.paddingBottom;
+    const reveal = () => {
+      const picture = findPicture(where);
+      if (!picture || !box.current) return;
+      const free = box.current.getBoundingClientRect().top - 12;
+      padded.style.paddingBottom = `${window.innerHeight - free}px`; // room to scroll, even at the end of the page
+      const r = picture.getBoundingClientRect();
+      if (r.top < 68 || r.bottom > free) {
+        const centred = 68 + Math.max(0, (free - 68 - r.height) / 2);
+        (scroller || document.scrollingElement).scrollBy({ top: r.top - centred, behavior: 'smooth' });
+      }
+    };
+    const timers = [setTimeout(reveal, 50), setTimeout(reveal, 450)]; // again once the picture has loaded
+    return () => {
+      timers.forEach(clearTimeout);
+      padded.style.paddingBottom = before;
+    };
+  }, [where.area, where.at, url, cropping, menu]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const outside = (e) => {
@@ -82,12 +98,19 @@ export default function PicturePanel({ where, title, url, ratio, rows, onKeep, o
     };
   });
 
-  // one bar: the actions, moving and size, with Delete set apart at the end
+  // the actions, moving and size, with Delete set apart at the end
   const items = rows.flat();
-  const groups = [
-    ...rows.map((row) => row.filter((i) => i.id !== 'delete')),
-    items.filter((i) => i.id === 'delete'),
-  ].filter((g) => g.length);
+  // touch: two sub-menus keep the row short enough to need no swiping
+  const isSize = (i) => i.id === 'full' || i.id === 'half' || (where.area === 'text' && (i.id === 'left' || i.id === 'right'));
+  const isMove = (i) => !isSize(i) && ['left', 'right', 'up', 'down', 'banner', 'group'].includes(i.id);
+  const sizeItems = phone ? items.filter(isSize) : [];
+  const moveItems = phone ? items.filter(isMove) : [];
+  const remove = items.find((i) => i.id === 'delete');
+  const opener = (id, label) => ({ id, label, run: () => { setMenu((m) => (m === id ? '' : id)); setCropping(false); } });
+  const groups = phone
+    ? [[...items.filter((i) => i.id === 'crop' || i.id === 'replace'), ...(moveItems.length ? [opener('move', 'Move')] : []), ...(sizeItems.length ? [opener('size', 'Size')] : [])]]
+    : [...rows.map((row) => row.filter((i) => i.id !== 'delete')), items.filter((i) => i.id === 'delete')].filter((g) => g.length);
+  const subItems = menu === 'move' ? moveItems : menu === 'size' ? sizeItems : [];
 
   const button = ({ id, label, run, disabled, danger, on }) => {
     const Icon = ICONS[id];
@@ -100,15 +123,15 @@ export default function PicturePanel({ where, title, url, ratio, rows, onKeep, o
           aria-label={label}
           aria-description={HINTS[id]}
           aria-pressed={on}
-          aria-expanded={id === 'crop' ? cropping : undefined}
+          aria-expanded={id === 'crop' ? cropping : id === 'size' || id === 'move' ? menu === id : undefined}
           disabled={disabled}
           onFocus={show}
           onBlur={() => setHint(null)}
-          onClick={id === 'crop' ? () => setCropping((v) => !v) : run}
+          onClick={id === 'crop' ? () => { setCropping((v) => !v); setMenu(''); } : run}
           className={cn(
             'inline-flex items-center justify-center rounded-lg disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-velvet-purple',
-            phone ? 'flex-col gap-1 min-w-[58px] min-h-[52px] px-1 text-[11px] font-bold' : 'w-10 h-10',
-            on || (id === 'crop' && cropping) ? 'bg-velvet-purple text-white' : cn('hover:bg-velvet-page', danger && 'text-red-700')
+            phone ? 'flex-col gap-1 min-w-[60px] min-h-[52px] px-1 text-[11px] font-bold shrink-0' : 'w-10 h-10',
+            on || (id === 'crop' && cropping) || menu === id ? 'bg-velvet-purple text-white' : cn('hover:bg-velvet-page', danger && 'text-red-700')
           )}
         >
           <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -125,22 +148,35 @@ export default function PicturePanel({ where, title, url, ratio, rows, onKeep, o
       aria-label={title}
       className={cn(
         'group fixed z-50 bg-white border border-velvet-line shadow-2xl',
-        phone ? 'inset-x-0 bottom-0 rounded-t-2xl p-3 overflow-y-auto max-h-[70vh]' : 'rounded-2xl p-1.5 max-w-[calc(100vw-16px)]'
+        phone
+          ? 'inset-x-0 bottom-0 rounded-t-2xl px-3 py-2 max-h-[60vh] overflow-y-auto sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:bottom-4 sm:rounded-2xl sm:w-max sm:min-w-[380px] sm:max-w-[calc(100vw-32px)]'
+          : 'rounded-2xl p-1.5 max-w-[calc(100vw-16px)]'
       )}
     >
       {phone && (
-        <div className="flex items-center justify-between gap-3 mb-2">
-          <p className="text-sm font-extrabold">{title}</p>
-          <Btn size="sm" variant="outline" onClick={onClose}><X className="w-4 h-4" aria-hidden="true" /><span>Close</span></Btn>
+        <div className="flex items-center gap-2 mb-1">
+          <img src={cropUrl(url, ratio === 'original' ? '' : ratio, 80)} alt="" className="w-9 h-9 rounded-md object-cover" />
+          <p className="flex-1 min-w-0 truncate text-sm font-extrabold">{title}</p>
+          {remove && (
+            <button type="button" onClick={remove.run} className="min-w-[52px] min-h-[44px] mr-3 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-bold text-red-700">
+              <Trash2 className="w-[18px] h-[18px]" aria-hidden="true" />Delete
+            </button>
+          )}
+          <button type="button" onClick={onClose} className="min-w-[52px] min-h-[44px] inline-flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-bold border-l border-velvet-line pl-2">
+            <X className="w-[18px] h-[18px]" aria-hidden="true" />Close
+          </button>
         </div>
       )}
-      <div className={phone ? 'divide-y divide-velvet-line' : 'flex flex-wrap items-center justify-center divide-x divide-velvet-line'}>
+      <div className={cn('flex items-center divide-x divide-velvet-line', phone ? 'justify-around' : 'flex-wrap justify-center')}>
         {groups.map((g) => (
-          <div key={g[0].id} className={cn('flex flex-wrap items-center', phone ? 'justify-around gap-1 py-1.5' : 'gap-0.5 px-1')}>
+          <div key={g[0].id} className={cn('flex items-center', phone ? 'flex-1 justify-around' : 'flex-wrap gap-0.5 px-1')}>
             {g.map(button)}
           </div>
         ))}
       </div>
+      {phone && subItems.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-1 pt-1 mt-1 border-t border-velvet-line">{subItems.map(button)}</div>
+      )}
       {!phone && hint && (
         <div role="tooltip" className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 group-data-[hint-up=1]:top-auto group-data-[hint-up=1]:bottom-full group-data-[hint-up=1]:mb-1.5 w-max max-w-[260px] rounded-lg bg-velvet-plum text-white text-xs px-3 py-1.5 pointer-events-none">
           <b className="block">{hint.label}</b>{hint.text}

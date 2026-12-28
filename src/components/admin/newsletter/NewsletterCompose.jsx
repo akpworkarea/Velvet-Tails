@@ -12,6 +12,7 @@ import * as store from './draftStore';
 import MessageEditor from './MessageEditor';
 import ImageField from './ImageField';
 import PicturePanel from './PicturePanel';
+import HoverActions from './HoverActions';
 import uploadPicture from './uploadPicture';
 import { inlinePictures, toAddress, MAX_IMAGES, withOptions, pictureOptions, describeChange } from '@/utils/newsletterFormat';
 import { cn } from '@/utils/cn';
@@ -140,6 +141,8 @@ export default function NewsletterCompose({ onSent }) {
     else if (area === 'group') store.edit({ images: f.images.map((v, i) => (i === at ? url : v)) });
     else store.edit({ message: setLines((l) => { l[inline[at].at] = `![](${url})`; }) });
   };
+  // clicking the picture whose options are open closes them
+  const toggleSelected = (where) => setSelected((now) => (now && now.area === where.area && now.at === where.at ? null : where));
   const without = ({ area, at }) => {
     if (area === 'banner') return { bannerUrl: '' };
     if (area === 'group') return { images: f.images.filter((_, i) => i !== at) };
@@ -259,7 +262,8 @@ export default function NewsletterCompose({ onSent }) {
 
     return (
       <PicturePanel
-        key={`${area}-${at}`}
+        key={`${area}-${selected.crop ? 'crop' : ''}`} // a sub-menu stays open while a picture moves
+        startCropping={!!selected.crop}
         where={where}
         title={area === 'banner' ? 'Banner' : area === 'group' ? `Picture ${at + 1}` : 'Picture in the message'}
         url={url}
@@ -343,7 +347,7 @@ export default function NewsletterCompose({ onSent }) {
             room={room}
             progress={progress}
             selected={selected}
-            onSelect={setSelected}
+            onSelect={toggleSelected}
             onAdd={(area) => choose({ area })}
             onDropFiles={(files, area) => upload(files, { area })}
             onMove={move}
@@ -355,7 +359,7 @@ export default function NewsletterCompose({ onSent }) {
             onChange={(message) => store.edit({ message })}
             canAddPicture={room > 0 && !progress}
             onAddPicture={() => choose({ area: 'text', mark: editor.current.mark() })}
-            onPickPicture={(at) => setSelected(at == null ? null : { area: 'text', at })}
+            onPickPicture={(at) => (at == null ? setSelected(null) : toggleSelected({ area: 'text', at }))}
             picked={selected?.area === 'text' ? selected.at : -1}
           />
           <input
@@ -406,6 +410,13 @@ export default function NewsletterCompose({ onSent }) {
       <div className="xl:hidden mt-4">{actions}</div>
 
       {panel}
+      <HoverActions
+        selected={selected}
+        canCrop={({ area }) => !(area === 'banner' && f.bannerShape === 'original')}
+        onCrop={(where) => setSelected({ ...where, crop: true })}
+        onReplace={(where) => choose({ ...where, replace: true })}
+        onDelete={remove}
+      />
 
       {notice && (
         <div role="status" className="fixed z-50 left-1/2 -translate-x-1/2 bottom-4 w-[calc(100%-24px)] max-w-sm flex items-center justify-between gap-3 rounded-console bg-velvet-plum text-white text-sm px-4 py-2 shadow-lg">

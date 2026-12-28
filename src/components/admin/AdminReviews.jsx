@@ -116,13 +116,12 @@ export default function AdminReviews() {
       <Pager page={data?.page || 1} totalPages={data?.totalPages || 1} onPage={setPage} />
 
       <ConfirmDialog
-        open={!!confirmTarget}
+        isOpen={!!confirmTarget}
         onClose={() => setConfirmTarget(null)}
         title="Delete review"
         message="Delete this review permanently?"
-        confirmLabel="Delete"
-        tone="danger"
-        busy={!!confirmTarget && busyId === confirmTarget.id}
+        confirmText="Delete"
+        type="danger"
         onConfirm={confirmDelete}
       />
     </>

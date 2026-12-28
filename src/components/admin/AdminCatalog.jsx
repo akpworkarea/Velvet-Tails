@@ -169,7 +169,6 @@ export default function AdminCatalog() {
   );
   const [modal, setModal] = useState(null);
   const [confirmTarget, setConfirmTarget] = useState(null);
-  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
 
   const selected = pets.data?.find((p) => p._id === sel) || null;
@@ -179,7 +178,6 @@ export default function AdminCatalog() {
   const confirmDelete = async () => {
     if (!confirmTarget) return;
     const { kind, item } = confirmTarget;
-    setDeleting(true);
     try {
       await api.delete(
         `/admin/catalog/${kind === 'pet' ? 'pet-types' : 'categories'}/${item._id}`
@@ -195,8 +193,6 @@ export default function AdminCatalog() {
     } catch (e) {
       setError(errMsg(e));
       setConfirmTarget(null);
-    } finally {
-      setDeleting(false);
     }
   };
 
@@ -314,13 +310,12 @@ export default function AdminCatalog() {
       )}
 
       <ConfirmDialog
-        open={!!confirmTarget}
+        isOpen={!!confirmTarget}
         onClose={() => setConfirmTarget(null)}
         title={`Delete ${confirmTarget?.item?.name || ''}`}
         message={`Delete “${confirmTarget?.item?.name || ''}”? This cannot be undone.`}
-        confirmLabel="Delete"
-        tone="danger"
-        busy={deleting}
+        confirmText="Delete"
+        type="danger"
         onConfirm={confirmDelete}
       />
     </>

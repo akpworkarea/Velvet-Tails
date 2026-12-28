@@ -221,7 +221,8 @@ const MessageEditor = forwardRef(function MessageEditor({ value, onChange, onAdd
     <div>
       <p className="text-xs font-extrabold mb-1.5">Message</p>
       <div data-area="message" className="rounded-console border border-velvet-line bg-white">
-        <div className="sticky top-console-topbar lg:top-0 z-10 flex flex-wrap gap-1.5 p-2 border-b border-velvet-line bg-white rounded-t-console">
+        {/* on touch screens a picture being edited needs the room, so the bar stops sticking */}
+        <div className={`top-console-topbar lg:top-0 z-10 flex flex-wrap gap-1.5 p-2 border-b border-velvet-line bg-white rounded-t-console ${picked >= 0 ? 'relative [@media(hover:hover)_and_(min-width:640px)]:sticky' : 'sticky'}`}>
           <select aria-label="Text style" value={active.style} onChange={(e) => exec('formatBlock', e.target.value)} className={selectCls}>
             <option value="div">Normal</option>
             <option value="h3">Heading</option>
@@ -280,9 +281,9 @@ const MessageEditor = forwardRef(function MessageEditor({ value, onChange, onAdd
             document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
           }}
           className={cn(
-            'min-h-[220px] max-h-[560px] overflow-y-auto p-3 text-sm leading-relaxed break-words rounded-b-console focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-velvet-purple/20',
+            'min-h-[220px] p-3 text-sm leading-relaxed break-words rounded-b-console focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-velvet-purple/20',
             '[&_h3]:text-lg [&_h3]:font-extrabold [&_h4]:text-base [&_h4]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_a]:underline [&_a]:text-velvet-purple',
-            '[&_figure]:my-2 [&_figure]:cursor-pointer [&_figure]:max-w-[360px] [&_figure:hover]:outline [&_figure:hover]:outline-2 [&_figure:hover]:outline-velvet-purple [&_figure_img]:w-full [&_figure_img]:rounded-lg [&_figure.is-picked]:outline [&_figure.is-picked]:outline-2 [&_figure.is-picked]:outline-velvet-purple'
+            '[&_figure]:my-2 [&_figure]:cursor-pointer [&_figure]:max-w-[360px] [&_figure]:leading-[0] [&_figure_img]:block [&_figure:hover]:outline [&_figure:hover]:outline-2 [&_figure:hover]:outline-velvet-purple [&_figure_img]:w-full [&_figure_img]:rounded-lg [&_figure.is-picked]:outline [&_figure.is-picked]:outline-2 [&_figure.is-picked]:outline-velvet-purple'
           )}
         />
       </div>

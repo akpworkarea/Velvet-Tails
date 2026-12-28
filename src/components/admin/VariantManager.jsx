@@ -220,13 +220,12 @@ export default function VariantManager({ productId, images = [], onInventoryChan
       />
 
       <ConfirmDialog
-        open={!!confirmRow}
+        isOpen={!!confirmRow}
         onClose={() => setConfirmRow(null)}
         title="Delete variant"
         message="Delete this variant? This cannot be undone."
-        confirmLabel="Delete"
-        tone="danger"
-        busy={!!confirmRow && busyId === confirmRow.id}
+        confirmText="Delete"
+        type="danger"
         onConfirm={confirmDelete}
       />
     </FormSection>

@@ -269,11 +269,9 @@ export default function AdminCollections() {
   );
   const [modal, setModal] = useState(null);
   const [confirmTarget, setConfirmTarget] = useState(null);
-  const [deleting, setDeleting] = useState(false);
 
   const confirmDelete = async () => {
     if (!confirmTarget) return;
-    setDeleting(true);
     try {
       await api.delete(`/admin/collections/${confirmTarget.id || confirmTarget._id}`);
       toast.success('Deleted');
@@ -282,8 +280,6 @@ export default function AdminCollections() {
     } catch (e) {
       toast.error(errMsg(e));
       setConfirmTarget(null);
-    } finally {
-      setDeleting(false);
     }
   };
 
@@ -386,13 +382,12 @@ export default function AdminCollections() {
       )}
 
       <ConfirmDialog
-        open={!!confirmTarget}
+        isOpen={!!confirmTarget}
         onClose={() => setConfirmTarget(null)}
         title={`Delete ${confirmTarget?.name || ''}`}
         message={`Delete “${confirmTarget?.name || ''}”? This cannot be undone.`}
-        confirmLabel="Delete"
-        tone="danger"
-        busy={deleting}
+        confirmText="Delete"
+        type="danger"
         onConfirm={confirmDelete}
       />
     </>

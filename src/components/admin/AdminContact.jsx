@@ -33,7 +33,6 @@ export default function AdminContact() {
   const [open, setOpen] = useState(null);
   const [note, setNote] = useState('');
   const [confirmTarget, setConfirmTarget] = useState(null);
-  const [deleting, setDeleting] = useState(false);
 
   const { data, loading, error, reload } = useFetch(
     async () =>
@@ -61,7 +60,6 @@ export default function AdminContact() {
 
   const confirmDelete = async () => {
     if (!confirmTarget) return;
-    setDeleting(true);
     try {
       await api.delete(`/admin/contact/${confirmTarget._id}`);
       setOpen(null);
@@ -70,8 +68,6 @@ export default function AdminContact() {
     } catch (e) {
       toast.error(errMsg(e));
       setConfirmTarget(null);
-    } finally {
-      setDeleting(false);
     }
   };
 
@@ -145,13 +141,12 @@ export default function AdminContact() {
       <Pager page={data?.page || 1} totalPages={data?.totalPages || 1} onPage={setPage} />
 
       <ConfirmDialog
-        open={!!confirmTarget}
+        isOpen={!!confirmTarget}
         onClose={() => setConfirmTarget(null)}
         title="Delete message"
         message="Delete this message?"
-        confirmLabel="Delete"
-        tone="danger"
-        busy={deleting}
+        confirmText="Delete"
+        type="danger"
         onConfirm={confirmDelete}
       />
     </>
