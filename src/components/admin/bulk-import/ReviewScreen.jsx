@@ -1,15 +1,21 @@
 // Screen 2: summary, filters, rows with nested options, approvals, on-screen fixes, import and discard (guide §7.2–7.4, 7.8).
-import React, { useMemo, useState } from 'react';
+import React, { Fragment, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Download } from 'lucide-react';
 import { errMsg, blobErrMsg } from '@/services/api';
 import { commitImport, discardImport, downloadCorrected, downloadReport, getCatalog, getSchema } from '@/services/importApi';
 import useFetch from '@/hooks/useFetch';
-import { PageHeader, Card, Btn, Alert, Pager, DataTable, ConfirmDialog, Toggle } from '../ui/kit';
+import { PageHeader, Card, Btn, Alert, Pager, ConfirmDialog, Toggle } from '../ui/kit';
 import Tabs from '../ui/Tabs';
 import { inputCls } from '../ui/helpers';
 import { toast } from '@/utils/toast';
-import { MODES, SHEET_LABELS, approvalIds, formatWhen, getWillRun, groupItems, isRunnable } from '@/utils/bulkImport';
+import { MODES, SHEET_LABELS, approvalIds, breakdownText, countBySheet, formatWhen, getBlocked, getWillRun, groupItems, isRunnable, pickBySheet, sortIssues } from '@/utils/bulkImport';
+import CountInfo from './CountInfo';
+import BackLink from './BackLink';
+import useLayout from './useLayout';
+import Records from './Records';
+import SidePanel from './SidePanel';
+import ActionBar from './ActionBar';
 import { cn } from '@/utils/cn';
 import { Stepper, Chip, Tile, RowRef } from './parts';
 import ItemDetail from './ItemDetail';
@@ -42,12 +48,14 @@ export default function ReviewScreen({ job, onJob, reload }) {
   const [removing, setRemoving] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
   const [now] = useState(() => Date.now());
+  const [selected, setSelected] = useState(null); // mobile and tablet: the row whose details are shown
+  const { mobile, desktop, split } = useLayout();
 
   const ed = useDraft(job, { reload, expire: (text) => setFailure({ text, status: 410 }) });
   const { draft } = ed;
   const items = useMemo(() => draft.items, [draft.items]);
   const { groups, orphans } = useMemo(() => groupItems(items), [items]);
-  const willRun = getWillRun(items, approved, excluded);
+  const willRun = getWillRun(items, approved, excluded, draft.mode);
 
   const fileIssues = job.fileIssues || [];
   const blocking = fileIssues.filter((i) => i.level === 'error');
@@ -97,12 +105,25 @@ export default function ReviewScreen({ job, onJob, reload }) {
     setSearch('');
     if (index >= 0) setPage(Math.floor(index / PER_PAGE) + 1);
     toggle(setOpen, [id], true);
+    setSelected(id);
     setTimeout(() => document.getElementById(`item-${id}`)?.scrollIntoView({ block: 'center' }), 60);
   };
 
+  const blocked = getBlocked(items, approved, excluded, draft.mode);
+  const blockedCount = items.filter((i) => blocked.has(i.id) || (i.kind === 'variant' && blocked.has(i.data?.productItemId) && !['error', 'exists', 'skipped'].includes(i.status))).length;
+  const blockers = [...new Set(blocked.values())].map((p) => p.label);
+  // included in "Will create / update" but not on the button until ticked
+  const waiting = draft.mode === 'C' ? 0 : items.filter((i) => i.needsApproval && ['create', 'update'].includes(i.action) && i.status !== 'error' && !approved.has(i.id) && !excluded.has(i.id)).length;
+
   const creates = willRun.filter((i) => i.action === 'create').length;
   const updates = willRun.length - creates;
-  const leftOut = (total.error || 0) + items.filter(isRunnable).length - willRun.length;
+  const candidates = items.filter((i) => i.status === 'error' || (['create', 'update'].includes(i.action) && !['exists', 'skipped'].includes(i.status)));
+  const leftOut = candidates.length - willRun.length;
+  const allExist = items.length > 0 && items.every((i) => i.status === 'exists');
+  const canApprove = (test) => items.some((i) => i.needsApproval && i.status !== 'error' && test(i));
+  const isUpdate = (i) => i.action === 'update';
+  const needsConfirm = (i) => i.issues?.some((x) => x.level === 'confirm');
+  const bySheet = draft.summary?.bySheet;
 
   const doImport = async () => {
     setBusy(true);
@@ -166,7 +187,8 @@ export default function ReviewScreen({ job, onJob, reload }) {
   const summaryText = (g) => {
     const i = g.item;
     const bits = [];
-    if (i.issues?.length) bits.push(i.issues[0].message);
+    if (blocked.has(i.id)) bits.push(`Not imported: “${blocked.get(i.id).label}” is left out or not approved.`);
+    if (i.issues?.length) bits.push(sortIssues(i.issues)[0].message);
     if (i.issues?.length > 1) bits.push(`+${i.issues.length - 1} more`);
     if (i.changes?.length) bits.push(`${i.changes.length} change${i.changes.length > 1 ? 's' : ''}`);
     if (g.variants.length) {
@@ -186,11 +208,7 @@ export default function ReviewScreen({ job, onJob, reload }) {
     onRemove: setRemoving,
   };
 
-  const expandedRow = (g) => {
-    // open automatically when the filter matched only an option inside the group
-    const auto = (status || search || sheet === 'variants') && g.variants.some(matches) && !(g.item && matches(g.item));
-    if (g.item && !open.has(g.id) && !auto) return null;
-    return (
+  const detail = (g) => (
       <div className="space-y-3 border-l-4 border-velvet-lavender-deep pl-3">
         {g.item && <ItemDetail item={g.item} ctx={ctx} ed={ed} />}
         {g.variants.map((v) => (
@@ -205,15 +223,68 @@ export default function ReviewScreen({ job, onJob, reload }) {
           </div>
         ))}
       </div>
-    );
+  );
+
+  const expandedRow = (g) => {
+    // open automatically when the filter matched only an option inside the group
+    const auto = (status || search || sheet === 'variants') && g.variants.some(matches) && !(g.item && matches(g.item));
+    return !g.item || open.has(g.id) || auto ? detail(g) : null;
   };
 
+  const rowTone = (g) =>
+    cn(
+      g.item?.status === 'error' && 'bg-red-50',
+      excluded.has(g.id) && 'opacity-50',
+      (ed.flash.has(g.id) || g.variants.some((v) => ed.flash.has(v.id))) && '!bg-velvet-golden/30'
+    );
+  const nameOf = (g) => (g.item ? g.item.label : 'Options without a product');
+  const chosen = all.find((g) => g.id === selected);
+  const inPane = split ? chosen || rows[0] : null;
+
+  // phone and tablet: one card per product, its details open in a panel or the side pane
+  const card = (g) => (
+    <Card className={cn('p-3 text-[13px] break-words', rowTone(g), inPane?.id === g.id && 'ring-2 ring-velvet-purple')}>
+      <button type="button" id={`item-${g.id}`} aria-current={inPane?.id === g.id || undefined} onClick={() => setSelected(g.id)} className="flex w-full min-h-[44px] items-start gap-2 text-left">
+        <span className="min-w-0 flex-1 space-y-1">
+          <span className="block font-bold text-velvet-ink">{nameOf(g)}</span>
+          {g.item && (
+            <span className="flex flex-wrap items-center gap-1.5">
+              <Chip value={g.item.status} />
+              <span className="text-velvet-muted">{ACTIONS[g.item.action] || g.item.action}</span>
+              <RowRef item={g.item} />
+            </span>
+          )}
+          {(!g.item || summaryText(g)) && <span className="block text-velvet-muted">{g.item ? summaryText(g) : `${g.variants.length} rows`}</span>}
+        </span>
+        <ChevronRight className="w-5 h-5 shrink-0 text-velvet-muted" aria-hidden="true" />
+      </button>
+      {g.item && (approvalIds(g).length > 0 || isRunnable(g.item)) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-velvet-line mt-2 pt-2">
+          {approvalIds(g).length > 0 && g.item.status !== 'error' ? (
+            <label className="flex min-h-[44px] items-center gap-2 font-bold">{approveBox(g)} Approve</label>
+          ) : (
+            <span />
+          )}
+          {isRunnable(g.item) && <span className="inline-flex min-h-[44px] items-center">{leaveOut(g.item)}</span>}
+        </div>
+      )}
+    </Card>
+  );
+
+  const list = (
+    <ul className="list-none p-0 m-0 space-y-3">
+      {rows.map((g) => <li key={g.id}>{card(g)}</li>)}
+    </ul>
+  );
+  const none = <Card className="p-6 text-center text-[13px] text-velvet-muted">No rows match these filters.</Card>;
+
   const columns = [
-    { key: 'approve', header: 'Approve', cell: (g) => (g.item ? approveBox(g) : null) },
-    { key: 'row', header: 'Tab / row', cell: (g) => (g.item ? <RowRef item={g.item} /> : null) },
+    { key: 'approve', header: 'Approve', width: 88, cell: (g) => (g.item ? approveBox(g) : null) },
+    { key: 'row', header: 'Tab / row', width: 176, cell: (g) => (g.item ? <RowRef item={g.item} /> : null) },
     {
       key: 'item',
       header: 'Item',
+      width: '26%',
       cell: (g) =>
         g.item ? (
           <button
@@ -221,10 +292,10 @@ export default function ReviewScreen({ job, onJob, reload }) {
             id={`item-${g.id}`}
             aria-expanded={open.has(g.id)}
             onClick={() => toggle(setOpen, [g.id], !open.has(g.id))}
-            className="flex items-center gap-1.5 text-left font-bold text-velvet-ink min-w-[180px]"
+            className="flex items-start gap-1.5 text-left font-bold text-velvet-ink"
           >
             {open.has(g.id) ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
-            {g.item.label}
+            <span className="min-w-0">{g.item.label}</span>
             {g.item.addedOnScreen && <span className="rounded-full border border-velvet-purple px-2 text-[11px] text-velvet-purple">Added here</span>}
             {ed.rowPending(g.id) && <span aria-label="Saving" className="w-3.5 h-3.5 rounded-full border-2 border-velvet-purple border-t-transparent motion-safe:animate-spin" />}
           </button>
@@ -232,12 +303,13 @@ export default function ReviewScreen({ job, onJob, reload }) {
           <strong>Options without a product</strong>
         ),
     },
-    { key: 'action', header: 'Action', cell: (g) => (g.item ? ACTIONS[g.item.action] || g.item.action : null) },
-    { key: 'status', header: 'Status', cell: (g) => (g.item ? <Chip value={g.item.status} /> : null) },
-    { key: 'details', header: 'Details', cell: (g) => <span className="block min-w-[220px] text-velvet-muted">{g.item ? summaryText(g) : `${g.variants.length} rows`}</span> },
-    { key: 'leave', header: '', cell: (g) => (g.item && isRunnable(g.item) ? leaveOut(g.item) : null) },
+    { key: 'action', header: 'Action', width: 96, cell: (g) => (g.item ? ACTIONS[g.item.action] || g.item.action : null) },
+    { key: 'status', header: 'Status', width: 150, cell: (g) => (g.item ? <Chip value={g.item.status} /> : null) },
+    { key: 'details', header: 'Details', cell: (g) => <span className="block text-velvet-muted">{g.item ? summaryText(g) : `${g.variants.length} rows`}</span> },
+    { key: 'leave', header: '', width: 90, cell: (g) => (g.item && isRunnable(g.item) ? leaveOut(g.item) : null) },
   ];
 
+  const statuses = [...STATUSES, ...(total.skipped ? [['skipped', 'Skipped', 'skipped']] : [])];
   const tabs = [
     { value: 'all', label: 'All', count: total.rows || 0 },
     ...Object.entries(SHEET_LABELS).map(([value, label]) => ({ value, label, count: draft.summary?.bySheet?.[value]?.rows || 0 })),
@@ -246,6 +318,7 @@ export default function ReviewScreen({ job, onJob, reload }) {
 
   return (
     <>
+      <BackLink />
       <PageHeader title="Review your file" actions={<Btn variant="dangerOutline" onClick={() => setDialog('discard')}>Discard</Btn>}>
         {(job.fileNames || []).join(' + ')} · Mode {draft.mode}
       </PageHeader>
@@ -275,10 +348,10 @@ export default function ReviewScreen({ job, onJob, reload }) {
 
       {canEdit && (
         <Card className="p-3 mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <label className="flex items-center gap-2 text-xs font-extrabold">
+          <label className="flex w-full min-w-0 items-center gap-2 text-xs font-extrabold md:w-auto">
             Mode
             <select
-              className={cn(inputCls, '!w-auto')}
+              className={cn(inputCls, 'min-w-0 flex-1 md:!w-auto md:flex-none')}
               value={draft.mode}
               disabled={settingsBusy}
               onChange={(e) => ed.settings({ mode: e.target.value })}
@@ -307,52 +380,100 @@ export default function ReviewScreen({ job, onJob, reload }) {
       )}
       {canEdit && showHistory && <HistoryPanel jobId={job.id} version={draft.version} />}
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {STATUSES.map(([value, label, key]) => (
-          <Tile key={key} label={label} value={total[key]} active={status === value} onClick={() => filterBy(setStatus)(value)} />
-        ))}
+      {mobile ? (
+        // one swipeable row instead of a tall stack of cards
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filter by status">
+          {statuses.map(([value, label, key]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={status === value}
+              onClick={() => filterBy(setStatus)(value)}
+              className={cn('min-h-[44px] shrink-0 whitespace-nowrap rounded-full border px-4 text-[13px] font-bold', status === value ? 'border-velvet-purple bg-velvet-purple text-white' : 'border-velvet-line bg-white text-velvet-plum')}
+            >
+              {label} <span className="tabular-nums">{total[key] ?? 0}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className={cn('grid gap-3', desktop ? 'grid-cols-6' : 'grid-cols-3')}>
+          {statuses.map(([value, label, key]) => (
+            <Tile key={key} label={label} value={total[key]} active={status === value} onClick={() => filterBy(setStatus)(value)} />
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 text-[13px] text-velvet-muted my-3">
+        <CountInfo label="All rows by type" counts={pickBySheet(bySheet, 'rows')}>All rows {total.rows || 0}</CountInfo>
+        <CountInfo label="Will create by type" counts={pickBySheet(bySheet, 'toCreate')}>Will create {total.toCreate || 0}</CountInfo>
+        <CountInfo label="Will update by type" counts={pickBySheet(bySheet, 'toUpdate')}>Will update {total.toUpdate || 0}</CountInfo>
+        {waiting > 0 && <span className="font-bold text-orange-700">{waiting} waiting for your approval</span>}
+        {job.hasZip && job.imagesAvailable && <span>Photos kept until {formatWhen(job.filesExpireAt)}</span>}
       </div>
-      <p className="text-[13px] text-velvet-muted my-3">
-        Will create {total.toCreate || 0} · Will update {total.toUpdate || 0}
-        {job.hasZip && job.imagesAvailable && ` · Photos kept until ${formatWhen(job.filesExpireAt)}`}
-      </p>
+      {blockedCount > 0 && (
+        <Alert tone="warning" className="mb-3">
+          {`${blockedCount} row${blockedCount === 1 ? '' : 's'} will not be imported, because ${blockers.map((l) => `“${l}”`).join(', ')} ${blockers.length === 1 ? 'is' : 'are'} left out or not approved.`}
+        </Alert>
+      )}
+      {allExist && (
+        <Card className="p-4 mb-4 text-[13px]">
+          <strong>Nothing new to import.</strong> All {items.length} rows are already in your shop.{' '}
+          <Link to="/admin/products" className="font-bold text-velvet-purple underline">View products</Link>
+        </Card>
+      )}
 
-      <Tabs items={tabs} value={sheet} onChange={filterBy(setSheet)} />
+      {mobile ? (
+        <select className={cn(inputCls, 'mb-2')} aria-label="Show one tab of the file" value={sheet} onChange={(e) => filterBy(setSheet)(e.target.value)}>
+          {tabs.map((t) => <option key={t.value} value={t.value}>{`${t.label} (${t.count})`}</option>)}
+        </select>
+      ) : (
+        <Tabs items={tabs} value={sheet} onChange={filterBy(setSheet)} />
+      )}
 
       <div className="flex flex-col md:flex-row md:items-center gap-2 mb-3">
         <input className={cn(inputCls, 'md:max-w-xs')} placeholder="Search item or row number" aria-label="Search rows" value={search} onChange={(e) => filterBy(setSearch)(e.target.value)} />
-        <Btn variant="outline" size="sm" onClick={() => approveWhere((i) => i.action === 'update')}>Approve all updates</Btn>
-        <Btn variant="outline" size="sm" onClick={() => approveWhere((i) => i.issues?.some((x) => x.level === 'confirm'))}>Approve all confirmations</Btn>
+        {canApprove(isUpdate) && <Btn variant="outline" size="sm" onClick={() => approveWhere(isUpdate)}>Approve all updates</Btn>}
+        {canApprove(needsConfirm) && <Btn variant="outline" size="sm" onClick={() => approveWhere(needsConfirm)}>Approve all confirmations</Btn>}
         {approved.size > 0 && <Btn variant="ghost" size="sm" onClick={() => setApproved(new Set())}>Clear approvals</Btn>}
       </div>
 
-      <DataTable
-        columns={columns}
-        rows={rows}
-        rowKey="id"
-        caption="Rows found in your file"
-        renderRowAfter={expandedRow}
-        rowClassName={(g) =>
-          cn(
-            g.item?.status === 'error' && 'bg-red-50',
-            excluded.has(g.id) && 'opacity-50',
-            (ed.flash.has(g.id) || g.variants.some((v) => ed.flash.has(v.id))) && '!bg-velvet-golden/30'
-          )
-        }
-        empty={<Card className="p-6 text-center text-[13px] text-velvet-muted">No rows match these filters.</Card>}
-      />
+      {desktop && (
+        <Records columns={columns} rows={rows} rowKey="id" caption="Rows found in your file" renderRowAfter={expandedRow} rowClassName={rowTone} empty={none} />
+      )}
+      {!desktop && !rows.length && none}
+      {!desktop && !split && list}
+      {split && rows.length > 0 && (
+        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-3">
+          {list}
+          <section aria-label="Details" className="sticky top-16 lg:top-3 max-h-[calc(100vh-9.5rem)] lg:max-h-[calc(100vh-6rem)] overflow-y-auto rounded-console-lg border border-velvet-line bg-white p-3 text-[13px]">
+            {inPane && (
+              <Fragment key={inPane.id}>
+                <h2 className="mb-2 break-words font-display font-semibold text-lg text-velvet-plum">{nameOf(inPane)}</h2>
+                {detail(inPane)}
+              </Fragment>
+            )}
+          </section>
+        </div>
+      )}
       <Pager page={current} totalPages={totalPages} onPage={setPage} />
       <p className="text-xs text-velvet-muted mt-2">Anything that needs approval and is left unticked is not imported.</p>
 
-      <div className="flex flex-col sm:flex-row justify-between gap-3 mt-5">
-        <Btn variant="outline" onClick={download(() => downloadReport(job.id))}>
+      <ActionBar>
+        <Btn variant="outline" aria-label="Download report" onClick={download(() => downloadReport(job.id))}>
           <Download className="w-4 h-4" aria-hidden="true" />
-          Download report
+          {mobile ? 'Report' : 'Download report'}
         </Btn>
-        <Btn busy={busy} disabled={!canImport || willRun.length === 0 || ed.busy} onClick={() => setDialog('import')}>
-          Import {willRun.length} item{willRun.length === 1 ? '' : 's'}
-        </Btn>
-      </div>
+        <CountInfo label="Items to import by type" counts={countBySheet(willRun)}>
+          <Btn busy={busy} disabled={!canImport || willRun.length === 0 || ed.busy} onClick={() => setDialog('import')}>
+            Import {willRun.length} item{willRun.length === 1 ? '' : 's'}
+          </Btn>
+        </CountInfo>
+      </ActionBar>
+
+      {!desktop && !split && chosen && (
+        <SidePanel title={nameOf(chosen)} onClose={() => setSelected(null)}>
+          {detail(chosen)}
+        </SidePanel>
+      )}
 
       <ConfirmDialog
         isOpen={dialog === 'import'}
@@ -360,7 +481,7 @@ export default function ReviewScreen({ job, onJob, reload }) {
         onConfirm={doImport}
         type="primary"
         title="Start the import?"
-        message={`Create ${creates}, update ${updates}. ${leftOut} row${leftOut === 1 ? '' : 's'} will be left out (errors / not approved).`}
+        message={`Create ${creates}, update ${updates}. ${leftOut} row${leftOut === 1 ? '' : 's'} will be left out (errors / not approved).\n\n${breakdownText(countBySheet(willRun))}`}
         confirmText="Import"
       />
       <ConfirmDialog

@@ -4,6 +4,7 @@ import { ArrowRight, Check, CircleHelp, Info, TriangleAlert, X } from 'lucide-re
 import { StatusPill } from '../ui/kit';
 import { SHEET_LABELS } from '@/utils/bulkImport';
 import { cn } from '@/utils/cn';
+import useLayout from './useLayout';
 
 const STEPS = ['Upload', 'Review', 'Import', 'Done'];
 
@@ -22,7 +23,7 @@ export function Stepper({ step }) {
           >
             {i < step ? <Check className="w-3.5 h-3.5" aria-label="Completed" /> : i + 1}
           </span>
-          <span className={i === step ? 'text-velvet-plum' : 'text-velvet-muted'}>{label}</span>
+          <span className={i === step ? 'text-velvet-plum' : 'text-velvet-muted max-sm:sr-only'}>{label}</span>
           {i < STEPS.length - 1 && <span aria-hidden="true" className="w-6 h-px bg-velvet-lavender-deep" />}
         </li>
       ))}
@@ -71,7 +72,7 @@ export function JobStatus({ status }) {
   return <StatusPill tone={tone}>{text}</StatusPill>;
 }
 
-export function Tile({ label, value, active, onClick }) {
+export function Tile({ label, value, active, onClick, info }) {
   const Tag = onClick ? 'button' : 'div';
   return (
     <Tag
@@ -86,6 +87,7 @@ export function Tile({ label, value, active, onClick }) {
     >
       <span className="block text-xs font-bold text-velvet-muted">{label}</span>
       <span className="block font-display font-semibold text-2xl text-velvet-plum tabular-nums">{value ?? 0}</span>
+      {info}
     </Tag>
   );
 }
@@ -142,7 +144,24 @@ export function Issue({ issue, children, onPick, pickDisabled }) {
 }
 
 export function Changes({ changes, updateStock }) {
+  const { desktop } = useLayout();
   if (!changes?.length) return null;
+  if (!desktop) {
+    return (
+      <ul className="list-none p-0 m-0 space-y-2 text-[12.5px]">
+        {changes.map((c, i) => {
+          const off = c.stock && updateStock === false;
+          return (
+            <li key={`${c.field}-${i}`} className={cn('rounded-console border border-velvet-line p-2 break-words', off && 'text-velvet-muted opacity-70')}>
+              <strong className="block">{c.label || c.field}</strong>
+              {String(c.before ?? '—')} <ArrowRight className="inline w-3 h-3 mx-1" aria-label="changes to" /> {String(c.after ?? '—')}
+              {off && <span className="block text-[11px] font-semibold">Not applied (stock update is off)</span>}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
   return (
     <table className="text-[12.5px] border border-velvet-line">
       <thead className="bg-velvet-lavender text-left">

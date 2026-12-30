@@ -1,11 +1,14 @@
 // Job page: renders from job.status alone, so refresh / shared links work. Polls while importing (guide §3, §7.5).
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { errMsg } from '@/services/api';
 import { getImportJob } from '@/services/importApi';
 import usePageTitle from '@/hooks/usePageTitle';
 import { PageHeader, Card, Btn, Alert, Spinner } from '../ui/kit';
 import { Stepper } from './parts';
+import CountInfo from './CountInfo';
+import BackLink from './BackLink';
+import { pickBySheet } from '@/utils/bulkImport';
 import ReviewScreen from './ReviewScreen';
 import DoneScreen from './DoneScreen';
 
@@ -18,27 +21,23 @@ const loadError = (e) => {
   return errMsg(e);
 };
 
-const BackLink = () => (
-  <Link to="/admin/products/bulk-import" className="font-bold text-velvet-purple underline">
-    Back to bulk import
-  </Link>
-);
-
 function Progress({ job, failures }) {
   const p = job.progress || {};
   return (
     <>
+      <BackLink />
       <PageHeader title="Importing…">Mode {job.mode}</PageHeader>
       <Stepper step={2} />
       <Card className="p-6 space-y-4">
         {/* no value = indeterminate bar */}
         <progress className="w-full h-3 accent-velvet-purple" aria-label="Import progress" {...(p.total ? { value: p.done || 0, max: p.total } : {})} />
         <p className="font-bold" role="status">{p.total ? `${p.done || 0} of ${p.total}` : 'Starting…'}</p>
-        <dl className="flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
+        <dl className="grid gap-2 text-[13px] md:flex md:flex-wrap md:gap-x-6">
           {['created', 'updated', 'unchanged', 'skipped', 'failed'].map((k) => (
             <div key={k} className="flex gap-1.5">
               <dt className="capitalize text-velvet-muted">{k}</dt>
               <dd className="font-extrabold tabular-nums">{p[k] || 0}</dd>
+              {p[k] > 0 && <CountInfo label={`${k} by type`} counts={pickBySheet(p.bySheet, k)} />}
             </div>
           ))}
         </dl>
@@ -46,7 +45,6 @@ function Progress({ job, failures }) {
         <p className="text-[13px] text-velvet-muted">
           You can leave this page. The import keeps running on the server. Come back from “Recent imports” to see the result.
         </p>
-        <BackLink />
       </Card>
     </>
   );
@@ -107,8 +105,9 @@ function Job({ jobId }) {
     if (!error) return <Spinner />;
     return (
       <div className="space-y-3">
+        <BackLink />
         <Alert>{error}</Alert>
-        <Btn variant="outline" onClick={load}>Try again</Btn> <BackLink />
+        <Btn variant="outline" onClick={load}>Try again</Btn>
       </div>
     );
   }
@@ -118,8 +117,8 @@ function Job({ jobId }) {
   if (job.status === 'done' || job.status === 'failed') return <DoneScreen job={job} />;
   return (
     <div className="space-y-3">
-      <Alert tone="warning">This draft was discarded.</Alert>
       <BackLink />
+      <Alert tone="warning">This draft was discarded.</Alert>
     </div>
   );
 }

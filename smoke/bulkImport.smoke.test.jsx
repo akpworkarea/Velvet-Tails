@@ -97,9 +97,9 @@ describe('bulk import', () => {
 
   it('counts approvals, commits the chosen ids, then polls to the done screen', async () => {
     await mountAt('/admin/products/bulk-import/j1');
-    await find('Import 1 item');
+    await find('Import 2 items');
     fireEvent.click(screen.getByLabelText('Approve Old collar'));
-    fireEvent.click(screen.getByRole('button', { name: 'Import 2 items' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import 3 items' }));
     fireEvent.click(screen.getByRole('button', { name: 'Import' }));
     await find('Importing…');
     expect(state.posts.at(-1)[1]).toEqual({ approve: ['products:3'], exclude: [] });
@@ -119,18 +119,18 @@ describe('bulk import', () => {
   it('expired photos (410) disable the import', async () => {
     state.commitError = { status: 410, data: { error: 'The uploaded images are no longer available.' } };
     await mountAt('/admin/products/bulk-import/j1');
-    fireEvent.click(await find('Import 1 item'));
+    fireEvent.click(await find('Import 2 items'));
     fireEvent.click(screen.getByRole('button', { name: 'Import' }));
     await find('The uploaded images are no longer available.');
     expect(screen.getByText('Upload again')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Import 1 item' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Import 2 items' }).disabled).toBe(true);
   });
 
   it('clicking a suggestion sends the fix and clears the row without a reload', async () => {
     await mountAt('/admin/products/bulk-import/j1');
     fireEvent.click(await find('Bad harness'));
     fireEvent.click(screen.getByRole('button', { name: 'Harnesses' }));
-    await find('Import 2 items');
+    await find('Import 3 items');
     const patch = state.calls.find(([m, u]) => m === 'patch' && u.endsWith('/rows'));
     expect(patch[2]).toEqual({ edits: [{ sheet: 'products', row: 4, field: 'category', value: 'Harnesses' }], baseVersion: 0 });
     expect(screen.queryByText('This row will not be imported.')).toBeNull();
@@ -166,5 +166,63 @@ describe('bulk import', () => {
     fireEvent.click(await find('Bad harness'));
     fireEvent.click(screen.getByRole('button', { name: 'Harnesses' }));
     await waitFor(() => expect(state.gets).toBe(2), { timeout: 5000 });
+  });
+});
+
+describe('bulk import counts', () => {
+  it('the (i) beside Import shows every type and the total, options included', async () => {
+    await mountAt('/admin/products/bulk-import/j1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Items to import by type' }, { timeout: 5000 }));
+    const text = screen.getByRole('tooltip').textContent;
+    expect(text).toBe('Animals0Categories0Subcategories0Products1Variants1Total2');
+  });
+
+  it('leaving out the only option of a new product removes both from the count', async () => {
+    await mountAt('/admin/products/bulk-import/j1');
+    fireEvent.click(await find('New collar'));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Leave out' })[0]);
+    expect(screen.getByRole('button', { name: /^Import \d+ items?$/ }).textContent).toBe('Import 0 items');
+  });
+});
+
+import { getBlocked, getWillRun, sortIssues } from '@/utils/bulkImport';
+
+describe('bulk import rules', () => {
+  const row = (id, kind, data, over = {}) => ({ id, kind, label: id, action: 'create', status: 'ready', issues: [], data, ...over });
+  const items = [
+    row('animals:5', 'animal', { key: 'birds' }),
+    row('categories:5', 'category', { animalKey: 'birds', key: 'toys' }),
+    row('products:5', 'product', { code: 'P1', tax: { animalKey: 'birds', categoryKey: 'toys', subcategoryKey: null } }),
+    row('variants:5', 'variant', { code: 'P1', productItemId: 'products:5' }),
+  ];
+
+  it('leaving out a new parent also removes everything under it', () => {
+    expect(getWillRun(items, new Set(), new Set(), 'A')).toHaveLength(4);
+    expect(getWillRun(items, new Set(), new Set(['animals:5']), 'A')).toHaveLength(0);
+    expect(getBlocked(items, new Set(), new Set(['animals:5']), 'A').get('products:5').id).toBe('animals:5');
+    expect(getWillRun(items, new Set(), new Set(['categories:5']), 'A')).toHaveLength(1);
+  });
+
+  it('shows the error before a warning', () => {
+    expect(sortIssues([{ level: 'warning' }, { level: 'error' }])[0].level).toBe('error');
+  });
+});
+
+describe('bulk import upload page', () => {
+  it('a chosen file can be removed, and the others stay', async () => {
+    await mountAt('/admin/products/bulk-import');
+    const excel = await screen.findByLabelText(/Drop your Excel file/, {}, { timeout: 5000 });
+    fireEvent.change(excel, { target: { files: [new File(['x'], 'mine.xlsx')] } });
+    fireEvent.change(screen.getByLabelText(/Photos \(optional\)/), { target: { files: [new File(['x'], 'pics.zip')] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove mine.xlsx' }));
+    expect(screen.queryByText('mine.xlsx')).toBeNull();
+    expect(screen.queryByText('pics.zip')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Check file' }).disabled).toBe(true);
+  });
+
+  it('an opened import has a way back', async () => {
+    await mountAt('/admin/products/bulk-import/j1');
+    const back = await screen.findByRole('link', { name: 'Back to bulk import' }, { timeout: 5000 });
+    expect(back.getAttribute('href')).toBe('/admin/products/bulk-import');
   });
 });

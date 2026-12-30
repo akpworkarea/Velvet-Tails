@@ -45,8 +45,74 @@ export const buildCheckForm = ({ source, workbook, csv, images, mode, updateStoc
 export const isRunnable = (i) =>
   i.kind !== 'variant' && !['error', 'exists', 'skipped'].includes(i.status) && (i.action === 'create' || i.action === 'update');
 
-export const getWillRun = (items, approved, excluded) =>
-  items.filter((i) => isRunnable(i) && !excluded.has(i.id) && (!i.needsApproval || approved.has(i.id)));
+const isAllowed = (i, approved, mode) =>
+  mode === 'C' ? !i.issues?.some((x) => x.level === 'confirm') : !i.needsApproval || approved.has(i.id);
+
+/**
+ * Rows that cannot be saved because a NEW animal, category or subcategory above them
+ * is left out, not approved, or cannot be saved itself. Returns { row id: parent row }.
+ */
+export const getBlocked = (items, approved, excluded, mode) => {
+  const missing = new Map(); // "category|dogs|toys" -> the parent row that will not be saved
+  const blocked = new Map();
+  const needs = (d = {}) => ({
+    animal: `animal|${d.animalKey}`,
+    category: `category|${d.animalKey}|${d.categoryKey}`,
+    subcategory: `subcategory|${d.animalKey}|${d.categoryKey}|${d.subcategoryKey}`,
+  });
+  ['animal', 'category', 'subcategory', 'product'].forEach((kind) =>
+    items.filter((i) => i.kind === kind).forEach((i) => {
+      const d = (kind === 'product' ? i.data?.tax : i.data) || {};
+      const keys = needs(d);
+      const parents = {
+        animal: [],
+        category: [keys.animal],
+        subcategory: [keys.animal, keys.category],
+        product: [keys.animal, keys.category, ...(d.subcategoryKey ? [keys.subcategory] : [])],
+      }[kind];
+      if (i.action !== 'create' || i.status === 'error' || i.status === 'skipped') return;
+      const parent = parents.map((k) => missing.get(k)).find(Boolean);
+      if (parent) blocked.set(i.id, parent);
+      if (!parent && !excluded.has(i.id) && isAllowed(i, approved, mode)) return;
+      const own = {
+        animal: `animal|${d.key}`,
+        category: `category|${d.animalKey}|${d.key}`,
+        subcategory: `subcategory|${d.animalKey}|${d.categoryKey}|${d.key}`,
+      }[kind];
+      if (own) missing.set(own, parent || i);
+    })
+  );
+  return blocked;
+};
+
+/** Every row the Import button will save, options included */
+export const getWillRun = (items, approved, excluded, mode) => {
+  const { groups } = groupItems(items);
+  const blocked = getBlocked(items, approved, excluded, mode);
+  return groups.flatMap(({ item, variants }) => {
+    if (!isRunnable(item) || excluded.has(item.id) || blocked.has(item.id) || !isAllowed(item, approved, mode)) return [];
+    const kept = variants.filter((v) => !excluded.has(v.id));
+    if (item.action === 'create' && variants.length && !kept.length) return [];
+    return [item, ...kept.filter((v) => !['error', 'exists', 'skipped'].includes(v.status))];
+  });
+};
+
+const LEVEL_ORDER = { error: 0, confirm: 1, warning: 2, info: 3 };
+/** most serious first, so a warning never hides the reason a row cannot be imported */
+export const sortIssues = (issues = []) => [...issues].sort((a, b) => (LEVEL_ORDER[a.level] ?? 4) - (LEVEL_ORDER[b.level] ?? 4));
+
+/** { sheet: how many } for a list of rows */
+export const countBySheet = (rows = []) =>
+  rows.reduce((out, r) => ({ ...out, [r.sheet]: (out[r.sheet] || 0) + 1 }), {});
+
+/** { sheet: how many } read from a { sheet: { key: n } } summary */
+export const pickBySheet = (bySheet = {}, key) =>
+  Object.fromEntries(Object.entries(bySheet).map(([sheet, v]) => [sheet, v?.[key] || 0]));
+
+export const totalOf = (counts) => Object.keys(SHEET_LABELS).reduce((n, k) => n + (counts[k] || 0), 0);
+
+export const breakdownText = (counts) =>
+  [...Object.entries(SHEET_LABELS).map(([k, label]) => `${label}: ${counts[k] || 0}`), `Total: ${totalOf(counts)}`].join('\n');
 
 /** Top-level rows with their option rows nested; options with no product are returned separately */
 export const groupItems = (items = []) => {

@@ -1,20 +1,23 @@
 // Screen 1: template download, file + mode selection, "Check file", recent imports (guide §7.1, §7.7).
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Download, FileSpreadsheet } from 'lucide-react';
+import { Download, FileSpreadsheet, X } from 'lucide-react';
 import { errMsg, blobErrMsg } from '@/services/api';
 import { checkImport, downloadTemplate, listImportJobs } from '@/services/importApi';
 import useFetch from '@/hooks/useFetch';
 import usePageTitle from '@/hooks/usePageTitle';
-import { PageHeader, Card, Btn, Alert, Toggle, ConfirmDialog, DataTable, Spinner } from '../ui/kit';
+import { PageHeader, Card, Btn, Alert, Toggle, ConfirmDialog, Spinner } from '../ui/kit';
 import { toast } from '@/utils/toast';
-import { CSV_FIELDS, MODES, SHEET_LABELS, buildCheckForm, fileError, formatWhen } from '@/utils/bulkImport';
+import { CSV_FIELDS, MODES, SHEET_LABELS, buildCheckForm, fileError, formatWhen, pickBySheet } from '@/utils/bulkImport';
 import { cn } from '@/utils/cn';
 import { Stepper, JobStatus } from './parts';
+import CountInfo from './CountInfo';
+import Records from './Records';
 
-function Picker({ label, hint, accept, file, onPick, drop = false }) {
+function Picker({ label, hint, accept, file, onPick, onRemove, drop = false }) {
   const [over, setOver] = useState(false);
   return (
+    <div className="relative min-w-0">
     <label
       onDragOver={(e) => {
         e.preventDefault();
@@ -28,13 +31,15 @@ function Picker({ label, hint, accept, file, onPick, drop = false }) {
       }}
       className={cn(
         'flex items-center gap-3 rounded-console-md border-2 border-dashed cursor-pointer focus-within:ring-2 focus-within:ring-velvet-purple/30',
-        drop ? 'p-6' : 'p-3',
+        drop ? 'p-4 md:p-6' : 'p-3',
+        'h-full min-h-[64px]',
+        file && '!border-solid pr-14',
         over ? 'border-velvet-purple bg-velvet-lavender' : 'border-velvet-lavender-deep bg-velvet-lavender/40 hover:border-velvet-purple'
       )}
     >
       <FileSpreadsheet className="w-5 h-5 text-velvet-purple shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-extrabold text-velvet-plum truncate">{file ? file.name : label}</span>
+        <span className="block text-[13px] font-extrabold text-velvet-plum break-words">{file ? file.name : label}</span>
         {hint && <span className="block text-xs text-velvet-muted">{hint}</span>}
       </span>
       <input
@@ -48,17 +53,33 @@ function Picker({ label, hint, accept, file, onPick, drop = false }) {
         }}
       />
     </label>
+    {file && (
+      // outside the label, so removing never opens the file chooser
+      <button
+        type="button"
+        aria-label={`Remove ${file.name}`}
+        title="Remove this file"
+        onClick={onRemove}
+        className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex w-11 h-11 items-center justify-center rounded-full text-velvet-plum hover:bg-velvet-lavender-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-velvet-purple/40"
+      >
+        <X className="w-5 h-5" aria-hidden="true" />
+      </button>
+    )}
+    </div>
   );
 }
 
 const counts = (j) => {
   if (j.status === 'done' || j.status === 'failed') {
     const p = j.progress || {};
-    return `${p.created || 0} created, ${p.updated || 0} updated, ${p.failed || 0} failed`;
+    const text = `${p.created || 0} created, ${p.updated || 0} updated, ${p.failed || 0} failed`;
+    // imports made before this change have no per-type numbers
+    return p.bySheet ? <CountInfo label="Created by type" counts={pickBySheet(p.bySheet, 'created')}>{text}</CountInfo> : text;
   }
   if (j.status === 'checked') {
     const t = j.summary?.total || {};
-    return `Not imported yet: ${t.toCreate || 0} to create, ${t.toUpdate || 0} to update`;
+    const text = `Not imported yet: ${t.toCreate || 0} to create, ${t.toUpdate || 0} to update`;
+    return <CountInfo label="To create by type" counts={pickBySheet(j.summary?.bySheet, 'toCreate')}>{text}</CountInfo>;
   }
   return j.status === 'importing' ? `${j.progress?.done || 0} of ${j.progress?.total || 0}` : '';
 };
@@ -163,34 +184,52 @@ export default function BulkImportPage() {
       <Card className="p-5 space-y-6">
         <section>
           <h2 className="font-display font-semibold text-lg text-velvet-plum">1. Get the template</h2>
-          <div className="flex flex-wrap items-center gap-3 mt-2">
-            <Btn onClick={() => template('xlsx')}>
+          <p className="text-[13px] text-velvet-muted mt-1 max-w-3xl">
+                       One Excel file with a guide, lists of what’s already in your shop, and blank tabs for your new items.
+          </p>
+          <div className="grid gap-3 mt-4 md:flex md:items-end">
+            <div className="relative">
+              <span className="absolute -top-2.5 right-3 z-10 rounded-full bg-velvet-golden px-2 text-[11px] font-extrabold text-velvet-plum">Recommended</span>
+              <Btn className="w-full md:w-auto" onClick={() => template('xlsx')}>
+                <Download className="w-4 h-4" aria-hidden="true" />
+                Download Excel template
+              </Btn>
+            </div>
+            <Btn variant="outline" className="w-full md:w-auto" onClick={() => template('csv')}>
               <Download className="w-4 h-4" aria-hidden="true" />
-              Download Excel template
+              Download CSV templates
             </Btn>
-            <span className="text-xs font-bold text-velvet-muted">Recommended</span>
-            <Btn variant="ghost" onClick={() => template('csv')}>Download CSV templates</Btn>
           </div>
-          <p className="text-xs text-velvet-muted mt-2">Fill in the tabs you need. Read the “Guide” tab inside the file first. “Existing products” and “Existing variants” list what is already in the shop, with the product codes to copy.</p>
         </section>
 
-        <fieldset disabled={busy} className="space-y-6 min-w-0">
+        <fieldset disabled={busy} className="grid grid-cols-1 min-w-0 gap-6 [&>section]:min-w-0 md:grid-cols-2 md:items-start xl:grid-cols-1">
           <section className="space-y-3">
-            <h2 className="font-display font-semibold text-lg text-velvet-plum">2. Choose your files</h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="font-display font-semibold text-lg text-velvet-plum">2. Choose your files</h2>
+              <div role="group" aria-label="File type" className="inline-flex rounded-full border border-velvet-line bg-white p-1">
+                {[['xlsx', 'Excel'], ['csv', 'CSV']].map(([value, name]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={source === value}
+                    onClick={() => source !== value && switchSource(value)}
+                    className={cn('min-h-[40px] min-w-[72px] rounded-full px-4 text-[13px] font-extrabold', source === value ? 'bg-velvet-purple text-white' : 'text-velvet-muted hover:text-velvet-plum')}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
             {source === 'xlsx' ? (
-              <Picker drop label="Drop your Excel file here or click to choose" hint=".xlsx, up to 15 MB" accept=".xlsx" file={workbook} onPick={(f) => accept(f, 'workbook', setWorkbook)} />
+              <Picker drop label="Drop your Excel file here or click to choose" hint=".xlsx, up to 15 MB" accept=".xlsx" file={workbook} onPick={(f) => accept(f, 'workbook', setWorkbook)} onRemove={() => setWorkbook(null)} />
             ) : (
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-3">
                 {CSV_FIELDS.map((k) => (
-                  <Picker key={k} label={`${SHEET_LABELS[k]} CSV`} hint="Optional, up to 10 MB" accept=".csv" file={csv[k]} onPick={(f) => accept(f, 'csv', (x) => setCsv((c) => ({ ...c, [k]: x })))} />
+                  <Picker key={k} label={`${SHEET_LABELS[k]} CSV`} hint="Optional, up to 10 MB" accept=".csv" file={csv[k]} onPick={(f) => accept(f, 'csv', (x) => setCsv((c) => ({ ...c, [k]: x })))} onRemove={() => setCsv((c) => ({ ...c, [k]: null }))} />
                 ))}
               </div>
             )}
-            <Btn variant="ghost" size="sm" onClick={() => switchSource(source === 'xlsx' ? 'csv' : 'xlsx')}>
-              {source === 'xlsx' ? 'I use CSV files' : 'I use an Excel file'}
-            </Btn>
-            <Picker label="Photos (optional): choose images.zip" hint="Use this if your sheet lists filenames. Not needed for https:// links. Up to 150 MB." accept=".zip" file={images} onPick={(f) => accept(f, 'images', setImages)} />
-            {images && <Btn variant="ghost" size="sm" onClick={() => setImages(null)}>Remove photos</Btn>}
+            <Picker label="Photos (optional): choose images.zip" hint="Use this if your sheet lists filenames. Not needed for https:// links. Up to 150 MB." accept=".zip" file={images} onPick={(f) => accept(f, 'images', setImages)} onRemove={() => setImages(null)} />
           </section>
 
           <section className="space-y-2">
@@ -240,7 +279,7 @@ export default function BulkImportPage() {
             </div>
           ))}
 
-        <div className="flex justify-end">
+        <div className="flex flex-col md:flex-row md:justify-end">
           <Btn busy={busy} disabled={!hasData} onClick={submit}>Check file</Btn>
         </div>
       </Card>
@@ -252,14 +291,30 @@ export default function BulkImportPage() {
           <button type="button" className="underline" onClick={history.reload}>Retry</button>
         </Alert>
       )}
-      <DataTable
-        columns={columns}
-        rows={history.data || []}
-        rowKey="_id"
-        loading={history.loading && !history.data}
-        caption="Recent imports"
-        empty={history.error ? null : <p className="text-[13px] text-velvet-muted">No imports yet.</p>}
-      />
+      {history.loading && !history.data ? (
+        <Spinner />
+      ) : (
+        <Records
+          columns={columns}
+          rows={history.data || []}
+          rowKey="_id"
+          caption="Recent imports"
+          empty={history.error ? null : <p className="text-[13px] text-velvet-muted">No imports yet.</p>}
+          renderCard={(j) => (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <strong>{formatWhen(j.createdAt)}</strong>
+                <JobStatus status={j.status} />
+              </div>
+              <p className="text-velvet-muted">Mode {j.mode}, {j.format}</p>
+              <div>{counts(j)}</div>
+              <Link className="inline-flex min-h-[44px] items-center font-bold text-velvet-purple underline" to={`/admin/products/bulk-import/${j._id}`}>
+                Open
+              </Link>
+            </div>
+          )}
+        />
+      )}
 
       <ConfirmDialog
         isOpen={confirmC}

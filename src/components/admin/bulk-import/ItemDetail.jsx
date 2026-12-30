@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Btn } from '../ui/kit';
 import { inputCls } from '../ui/helpers';
-import { CREATE, refOptions } from '@/utils/bulkImport';
+import { CREATE, refOptions, sortIssues } from '@/utils/bulkImport';
 import CellInput from './CellInput';
 import { Issue, Changes } from './parts';
 
@@ -20,7 +20,7 @@ function CreateIt({ item, issue, ctx, ed }) {
 
   if (!open) {
     return (
-      <Btn variant="outline" size="sm" className="mt-1.5" onClick={() => setOpen(true)}>
+      <Btn variant="outline" size="sm" className="mt-1.5 max-w-full !h-auto !whitespace-normal break-words py-2 text-left" onClick={() => setOpen(true)}>
         + Create “{item.cells?.[issue.field] || ''}” as a new {issue.field}{parents.length ? ` of ${parents.join(' › ')}` : ''}
       </Btn>
     );
@@ -139,7 +139,7 @@ export default function ItemDetail({ item, ctx, ed }) {
     <div className="space-y-2">
       {item.issues?.length > 0 && (
         <ul className="space-y-2.5">
-          {item.issues.map((x, n) => <Fix key={n} item={item} issue={x} ctx={scoped} ed={ed} />)}
+          {sortIssues(item.issues).map((x, n) => <Fix key={n} item={item} issue={x} ctx={scoped} ed={ed} />)}
         </ul>
       )}
       {item.status === 'error' && <p className="font-bold text-red-700">This row will not be imported.</p>}
