@@ -60,6 +60,7 @@ const AdminShell = lazy(() => import('@/components/admin/AdminShell.jsx'));
 const AdminDashboard = lazy(() => import('@/components/admin/AdminDashboard.jsx'));
 const AdminProducts = lazy(() => import('@/components/admin/AdminProducts.jsx'));
 const AdminProductForm = lazy(() => import('@/components/admin/AdminProductForm.jsx'));
+const AdminProductView = lazy(() => import('@/components/admin/AdminProductView.jsx'));
 const AdminInventory = lazy(() => import('@/components/admin/AdminInventory.jsx'));
 const AdminCatalog = lazy(() => import('@/components/admin/AdminCatalog.jsx'));
 const AdminCollections = lazy(() => import('@/components/admin/AdminCollections.jsx'));
@@ -186,6 +187,7 @@ function App() {
             <Route path="products/bulk-import" element={<BulkImportPage />} />
             <Route path="products/bulk-import/:jobId" element={<BulkImportJobPage />} />
             <Route path="products/new" element={<AdminProductForm />} />
+            <Route path="products/:id" element={<AdminProductView />} />
             <Route path="products/:id/edit" element={<AdminProductForm />} />
             <Route path="inventory" element={<AdminInventory />} />
             <Route path="catalog" element={<AdminCatalog />} />

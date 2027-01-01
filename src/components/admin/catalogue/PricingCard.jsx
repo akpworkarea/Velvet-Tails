@@ -29,7 +29,7 @@ export default function PricingCard({ values, onChangeField, hasVariants }) {
             onChange={onChangeField('originalPrice')}
           />
         </Field>
-        <Field label="Stock" hint={hasVariants ? 'Managed per variant below' : undefined}>
+        <Field label="Stock" hint={hasVariants ? 'Total of all active variants. Change it in Variants below.' : undefined}>
           <input
             className={cn(inputCls, 'tabular-nums')}
             type="number"

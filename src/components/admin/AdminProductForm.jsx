@@ -1,5 +1,5 @@
 // Create / edit product (guide §9.5). multipart; MONEY IN RUPEES; variants are added after the product exists.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import api, { errMsg } from '@/services/api';
@@ -62,6 +62,11 @@ export default function AdminProductForm() {
   const [busy, setBusy] = useState(false);
 
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  // stable, so the variants section does not reload on every keystroke
+  const onVariantStock = useCallback((inventory, count) => {
+    setHasVariants(count > 0);
+    setF((p) => (p.inventory === String(inventory ?? 0) ? p : { ...p, inventory: String(inventory ?? 0) }));
+  }, []);
   const nested = (group, k) => (e) => setF((p) => ({ ...p, [group]: { ...p[group], [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value } }));
 
   useEffect(() => { api.get('/admin/catalog/pet-types').then(({ data }) => setPetTypes(data.petTypes)).catch((e) => setError(errMsg(e))); }, []);
@@ -149,8 +154,8 @@ export default function AdminProductForm() {
       if (editing) { await api.put(`/admin/products/${id}`, fd); toast.success('Product updated'); navigate('/admin/products'); }
       else {
         const { data } = await api.post('/admin/products', fd);
-        toast.success('Product created. You can now add variants.');
-        navigate(`/admin/products/${data.product._id}/edit`);
+        toast.success('Product created.');
+        navigate(`/admin/products/${data.product._id}`, { state: { created: true } });
       }
     } catch (err) { setError(errMsg(err)); window.scrollTo({ top: 0, behavior: 'smooth' }); } finally { setBusy(false); }
   };
@@ -244,7 +249,8 @@ export default function AdminProductForm() {
               <VariantManager
                 productId={id}
                 images={existing}
-                onInventoryChange={(_inv, n) => setHasVariants(n > 0)}
+                stock={Number(f.inventory || 0)}
+                onInventoryChange={onVariantStock}
               />
             ) : (
               <FormSection title="Variants">

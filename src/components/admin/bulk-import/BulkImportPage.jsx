@@ -185,7 +185,7 @@ export default function BulkImportPage() {
         <section>
           <h2 className="font-display font-semibold text-lg text-velvet-plum">1. Get the template</h2>
           <p className="text-[13px] text-velvet-muted mt-1 max-w-3xl">
-                       One Excel file with a guide, lists of what’s already in your shop, and blank tabs for your new items.
+            One Excel file with a guide, lists of what’s already in your shop, and blank tabs for your new items.
           </p>
           <div className="grid gap-3 mt-4 md:flex md:items-end">
             <div className="relative">

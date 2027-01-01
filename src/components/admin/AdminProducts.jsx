@@ -1,7 +1,7 @@
 // Admin product list (GET /api/admin/products): active AND inactive products, searchable by name or product code; props: none.
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FileUp, Plus, Search, Pencil, Trash2, ShoppingBag } from 'lucide-react';
+import { FileUp, Plus, Search, Pencil, Trash2, ShoppingBag, Eye } from 'lucide-react';
 import api, { errMsg } from '@/services/api';
 import useFetch from '@/hooks/useFetch';
 import usePageTitle from '@/hooks/usePageTitle';
@@ -132,6 +132,10 @@ export default function AdminProducts() {
       align: 'right',
       cell: (p) => (
         <div className="flex justify-end items-center gap-3">
+          <Link to={`/admin/products/${p._id}`} className="text-velvet-purple font-bold inline-flex items-center gap-1 hover:underline rounded px-1">
+            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+            View
+          </Link>
           <Link
             to={`/admin/products/${p._id}/edit`}
             className="text-velvet-purple font-bold inline-flex items-center gap-1 hover:underline rounded px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-velvet-purple/20"
@@ -189,7 +193,11 @@ export default function AdminProducts() {
         {p.isBestseller && <StatusPill tone="good">Bestseller</StatusPill>}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-velvet-line">
+      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-velvet-line">
+        <Btn variant="outline" size="sm" className="w-full" onClick={() => navigate(`/admin/products/${p._id}`)}>
+          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+          View
+        </Btn>
         <Btn
           variant="outline"
           size="sm"

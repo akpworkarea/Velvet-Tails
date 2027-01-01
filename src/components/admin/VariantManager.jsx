@@ -61,13 +61,14 @@ const body = (r, { forCreate = false } = {}) => {
   return out;
 };
 
-export default function VariantManager({ productId, images = [], onInventoryChange }) {
+export default function VariantManager({ productId, images = [], stock: productStock = 0, onInventoryChange }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
   const [adding, setAdding] = useState(false);
   const [gen, setGen] = useState(false);
   const [confirmRow, setConfirmRow] = useState(null);
+  const [lastStock, setLastStock] = useState('');
   const base = `/admin/products/${productId}/variants`;
 
   const apply = useCallback(
@@ -110,7 +111,7 @@ export default function VariantManager({ productId, images = [], onInventoryChan
     setBusyId(target.id);
     setError('');
     try {
-      const { data } = await api.delete(`${base}/${target.id}`);
+      const { data } = await api.delete(`${base}/${target.id}`, rows.length === 1 ? { data: { stock: Number(lastStock) } } : undefined);
       apply(data);
       setConfirmRow(null);
     } catch (e) {
@@ -122,6 +123,14 @@ export default function VariantManager({ productId, images = [], onInventoryChan
   };
 
   if (!rows) return <Spinner />;
+
+  const deletingLast = !!confirmRow && rows.length === 1;
+  const validStock = /^\d+$/.test(lastStock);
+  const firstWarning = rows.length === 0 && productStock > 0 ? `Current stock ${productStock} will be replaced by the total of the variants.` : '';
+  const askDelete = (row) => {
+    setLastStock('');
+    setConfirmRow(row);
+  };
 
   return (
     <FormSection
@@ -160,7 +169,7 @@ export default function VariantManager({ productId, images = [], onInventoryChan
                 busy={busyId === r.id}
                 onChange={set}
                 onSave={save}
-                onDelete={(row) => setConfirmRow(row)}
+                onDelete={askDelete}
               />
             ))}
           </div>
@@ -189,7 +198,7 @@ export default function VariantManager({ productId, images = [], onInventoryChan
                     busy={busyId === r.id}
                     onChange={set}
                     onSave={save}
-                    onDelete={(row) => setConfirmRow(row)}
+                    onDelete={askDelete}
                   />
                 ))}
               </tbody>
@@ -201,6 +210,7 @@ export default function VariantManager({ productId, images = [], onInventoryChan
       <AddVariant
         open={adding}
         onClose={() => setAdding(false)}
+        warning={firstWarning}
         base={base}
         images={images}
         onDone={(d) => {
@@ -212,6 +222,7 @@ export default function VariantManager({ productId, images = [], onInventoryChan
       <GenerateGrid
         open={gen}
         onClose={() => setGen(false)}
+        warning={firstWarning}
         base={base}
         onDone={(d) => {
           apply(d);
@@ -220,7 +231,7 @@ export default function VariantManager({ productId, images = [], onInventoryChan
       />
 
       <ConfirmDialog
-        isOpen={!!confirmRow}
+        isOpen={!!confirmRow && !deletingLast}
         onClose={() => setConfirmRow(null)}
         title="Delete variant"
         message="Delete this variant? This cannot be undone."
@@ -228,11 +239,32 @@ export default function VariantManager({ productId, images = [], onInventoryChan
         type="danger"
         onConfirm={confirmDelete}
       />
+
+      <Modal
+        open={deletingLast}
+        onClose={() => setConfirmRow(null)}
+        title="Delete the last variant?"
+        footer={
+          <>
+            <Btn variant="outline" onClick={() => setConfirmRow(null)}>
+              Cancel
+            </Btn>
+            <Btn busy={!!busyId} disabled={!validStock} onClick={confirmDelete}>
+              Delete and save stock
+            </Btn>
+          </>
+        }
+      >
+        <p className="text-[13px] mb-3">This product will have no variants. It will sell from the stock number you enter here.</p>
+        <Field label="How many do you have in stock?" hint="Use 0 if you have none">
+          <input className={cn(inputCls, 'tabular-nums')} type="number" min="0" step="1" value={lastStock} onChange={(e) => setLastStock(e.target.value)} />
+        </Field>
+      </Modal>
     </FormSection>
   );
 }
 
-function AddVariant({ open, onClose, base, images, onDone }) {
+function AddVariant({ open, onClose, base, images, onDone, warning }) {
   const [r, setR] = useState({ ...toRow({}), inventory: '0' });
   const [state, setState] = useState({ busy: false, error: '' });
   const set = (k) => (e) => setR((p) => ({ ...p, [k]: e.target.value }));
@@ -271,6 +303,7 @@ function AddVariant({ open, onClose, base, images, onDone }) {
       }
     >
       <form id="add-variant-form" onSubmit={submit} className="space-y-4">
+        {warning && <Alert tone="warning">{warning}</Alert>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <Field label="Colour name">
             <input
@@ -360,7 +393,7 @@ function AddVariant({ open, onClose, base, images, onDone }) {
   );
 }
 
-function GenerateGrid({ open, onClose, base, onDone }) {
+function GenerateGrid({ open, onClose, base, onDone, warning }) {
   const [colors, setColors] = useState([{ name: '', hex: DEFAULT_HEX }]);
   const [sizes, setSizes] = useState([{ label: '', range: '' }]);
   const [stock, setStock] = useState('10');
@@ -414,6 +447,7 @@ function GenerateGrid({ open, onClose, base, onDone }) {
       }
     >
       <div className="space-y-5">
+        {warning && <Alert tone="warning">{warning}</Alert>}
         <div className="grid md:grid-cols-2 gap-5">
           <div className="space-y-2.5">
             <p className="font-extrabold uppercase tracking-[0.06em] text-[11px] text-velvet-muted">

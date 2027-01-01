@@ -181,11 +181,12 @@ describe('bulk import counts', () => {
     await mountAt('/admin/products/bulk-import/j1');
     fireEvent.click(await find('New collar'));
     fireEvent.click(screen.getAllByRole('button', { name: 'Leave out' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Leave out 2 rows' }));
     expect(screen.getByRole('button', { name: /^Import \d+ items?$/ }).textContent).toBe('Import 0 items');
   });
 });
 
-import { getBlocked, getWillRun, sortIssues } from '@/utils/bulkImport';
+import { getBlocked, getHeld, getWillRun, sortIssues } from '@/utils/bulkImport';
 
 describe('bulk import rules', () => {
   const row = (id, kind, data, over = {}) => ({ id, kind, label: id, action: 'create', status: 'ready', issues: [], data, ...over });
@@ -201,6 +202,13 @@ describe('bulk import rules', () => {
     expect(getWillRun(items, new Set(), new Set(['animals:5']), 'A')).toHaveLength(0);
     expect(getBlocked(items, new Set(), new Set(['animals:5']), 'A').get('products:5').id).toBe('animals:5');
     expect(getWillRun(items, new Set(), new Set(['categories:5']), 'A')).toHaveLength(1);
+  });
+
+  it('everything under a left-out row is held, variants included', () => {
+    const held = getHeld(items, new Set(), new Set(['categories:5']), 'A');
+    expect([...held.keys()]).toEqual(['products:5', 'variants:5']);
+    expect(held.get('variants:5').root.id).toBe('categories:5');
+    expect([...getHeld(items, new Set(), new Set(['products:5']), 'A').keys()]).toEqual(['variants:5']);
   });
 
   it('shows the error before a warning', () => {
@@ -224,5 +232,35 @@ describe('bulk import upload page', () => {
     await mountAt('/admin/products/bulk-import/j1');
     const back = await screen.findByRole('link', { name: 'Back to bulk import' }, { timeout: 5000 });
     expect(back.getAttribute('href')).toBe('/admin/products/bulk-import');
+  });
+});
+
+describe('bulk import leave out', () => {
+  it('asks first when other rows go with it', async () => {
+    await mountAt('/admin/products/bulk-import/j1');
+    fireEvent.click(await find('New collar'));
+    const button = () => screen.getByRole('button', { name: /^Import \d+ items?$/ });
+    const before = button().textContent;
+    fireEvent.click(screen.getAllByRole('button', { name: 'Leave out' })[0]);
+    expect(screen.getByRole('dialog').textContent).toContain('Total: 2');
+    expect(button().textContent).toBe(before);
+    fireEvent.click(screen.getByRole('button', { name: 'Leave out 2 rows' }));
+    expect(button().textContent).toBe('Import 0 items');
+    expect(screen.getAllByText(/^Left out with/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('bulk import left-out summary', () => {
+  it('keeps one line, lists the choice, and asks before putting all back', async () => {
+    await mountAt('/admin/products/bulk-import/j1');
+    fireEvent.click(await find('New collar'));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Leave out' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Leave out 2 rows' }));
+    expect(screen.getByText('2 rows left out, from 1 choice.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'View: Left out' }));
+    expect(screen.getByRole('button', { name: /^Put back / })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Put all back' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Put all back' }).at(-1));
+    expect(screen.queryByText(/rows left out/)).toBeNull();
   });
 });

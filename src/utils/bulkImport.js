@@ -85,6 +85,27 @@ export const getBlocked = (items, approved, excluded, mode) => {
   return blocked;
 };
 
+/**
+ * Every row that is held back by a row above it (variants included).
+ * Returns { row id: { root: the row that was left out or not approved, waiting: boolean } }.
+ */
+export const getHeld = (items, approved, excluded, mode) => {
+  const blocked = getBlocked(items, approved, excluded, mode);
+  const held = new Map();
+  const hold = (row, root) => held.set(row.id, { root, waiting: !excluded.has(root.id) });
+  items.forEach((i) => blocked.has(i.id) && hold(i, blocked.get(i.id)));
+  const products = items.filter((i) => i.kind === 'product');
+  items
+    .filter((i) => i.kind === 'variant' && !['error', 'exists', 'skipped'].includes(i.status))
+    .forEach((v) => {
+      const p = products.find((x) => x.id === v.data?.productItemId || x.data?.code === v.data?.code);
+      if (!p) return;
+      const root = blocked.get(p.id) || (excluded.has(p.id) || (isRunnable(p) && !isAllowed(p, approved, mode)) ? p : null);
+      if (root) hold(v, root);
+    });
+  return held;
+};
+
 /** Every row the Import button will save, options included */
 export const getWillRun = (items, approved, excluded, mode) => {
   const { groups } = groupItems(items);
